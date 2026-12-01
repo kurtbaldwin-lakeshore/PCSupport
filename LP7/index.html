@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Printer Pro Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: a help-desk ticket queue. Paper-blue page, white tickets, a dark console block for what the tech sees,
+   and rubber-stamp verdicts as the one bold moment. Layout: single centered column, one ticket at a time. */
+:root{
+  --ink:#16204d; --muted:#525d7d; --paper:#eef1f8; --card:#ffffff; --line:#cdd5e6;
+  --accent:#0f6674; --accent-bg:#dff1f3; --navy:#1e2761;
+  --good:#14653a; --good-bg:#e0f5e7; --bad:#a32020; --bad-bg:#fde6e6; --warn:#a24a08; --warn-bg:#fdf0d2;
+  --console:#121a40; --console-ink:#d9e3ff; --console-dim:#8fa0d6;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ink:#e9edfa; --muted:#a6b0d2; --paper:#0e1530; --card:#172046; --line:#2b3768;
+    --accent:#63c6d6; --accent-bg:#133a49; --navy:#a9b8ff;
+    --good:#74d89a; --good-bg:#14372a; --bad:#ff9a9a; --bad-bg:#3d1b24; --warn:#f2ad63; --warn-bg:#3b2d14;
+    --console:#0a1030; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ink:#e9edfa; --muted:#a6b0d2; --paper:#0e1530; --card:#172046; --line:#2b3768;
+  --accent:#63c6d6; --accent-bg:#133a49; --navy:#a9b8ff;
+  --good:#74d89a; --good-bg:#14372a; --bad:#ff9a9a; --bad-bg:#3d1b24; --warn:#f2ad63; --warn-bg:#3b2d14;
+  --console:#0a1030; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5}
+body.lock{overflow:hidden}
+#app{max-width:880px;margin:0 auto;padding:20px 16px 56px}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;line-height:1.1}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono)}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* buttons */
+.btn{border:2px solid var(--navy);background:var(--navy);color:#fff;border-radius:10px;padding:12px 20px;font-weight:600;font-size:16px}
+:root[data-theme="dark"] .btn{color:#0e1530}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn{color:#0e1530}}
+.btn:hover{filter:brightness(1.1)}
+.btn.ghost{background:transparent;color:var(--navy)}
+.btn.small{padding:8px 14px;font-size:14px}
+
+/* start */
+.hero{padding:28px 0 8px}
+.hero h1{font-size:clamp(40px,9vw,72px);font-weight:700;text-transform:uppercase;letter-spacing:-.01em;margin:10px 0 14px}
+.hero h1 span{color:var(--accent)}
+.lede{max-width:60ch;font-size:18px;color:var(--ink)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:18px}
+.panel h2{font-size:20px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.02em}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{border:2px solid var(--line);background:transparent;border-radius:10px;padding:10px 16px;font-weight:600;min-width:120px;text-align:left}
+.seg button small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.rules li{border-left:4px solid var(--accent);padding:2px 0 2px 12px;font-size:15px}
+.rules b{font-family:var(--f-mono);display:block;font-size:20px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.best{color:var(--muted);font-size:14px;font-family:var(--f-mono)}
+
+/* play */
+.bar{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.stats{display:flex;gap:18px;font-family:var(--f-mono);font-size:14px}
+.stats b{font-size:18px}
+.segs{display:flex;gap:4px;flex:1 1 200px;min-width:160px}
+.segs i{height:8px;flex:1;border-radius:4px;background:var(--line)}
+.segs i.done{background:var(--accent)}
+.segs i.now{background:var(--navy)}
+
+.ticket{background:var(--card);border:1px solid var(--line);border-left:8px solid var(--accent);border-radius:12px;overflow:hidden}
+.ticket.p-urgent{border-left-color:var(--bad)} .ticket.p-high{border-left-color:var(--warn)}
+.tk-head{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:12px 18px;border-bottom:2px dashed var(--line);font-family:var(--f-mono);font-size:13px}
+.tk-id{font-weight:700;font-size:15px}
+.pri{padding:1px 8px;border-radius:4px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:12px;background:var(--accent-bg);color:var(--accent)}
+.pri.urgent{background:var(--bad-bg);color:var(--bad)} .pri.high{background:var(--warn-bg);color:var(--warn)}
+.tk-meta{color:var(--muted)}
+.tk-body{padding:16px 18px 18px}
+.says{margin:0 0 14px;font-size:18px;font-weight:500}
+.says::before{content:attr(data-l);display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.desk{background:var(--console);color:var(--console-ink);border-radius:10px;padding:12px 16px}
+.desk h3{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--console-dim);font-weight:500;margin-bottom:8px}
+.desk ul{margin:0;padding:0;list-style:none;font-family:var(--f-mono);font-size:14px;display:grid;gap:5px}
+.desk li{padding-left:18px;position:relative}
+.desk li::before{content:">";position:absolute;left:0;color:var(--console-dim)}
+
+.stage{margin-top:16px}
+.stage h2{font-size:22px;display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.step{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--navy);color:var(--paper);font-family:var(--f-mono);font-size:15px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opts.one{grid-template-columns:1fr}
+@media (max-width:640px){.opts{grid-template-columns:1fr}}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:12px 14px;min-height:56px;width:100%}
+.opt .k{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;background:var(--paper);border:1px solid var(--line);font-family:var(--f-mono);font-size:13px;font-weight:700}
+.opts:not(.locked) .opt:hover{border-color:var(--accent)}
+.opt.type{font-weight:600;font-size:18px;align-items:center}
+.locked .opt{cursor:default}
+.opt.right{border-color:var(--good);background:var(--good-bg)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.opt.reveal{border-color:var(--good);border-style:dashed}
+.hintrow{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.hint{font-size:15px;background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:6px 12px}
+
+.fb{margin-top:12px;border-radius:10px;padding:14px 16px;display:flex;gap:16px;align-items:flex-start;background:var(--card);border:1px solid var(--line)}
+.fb.ok{background:var(--good-bg);border-color:var(--good)} .fb.no{background:var(--bad-bg);border-color:var(--bad)}
+.fb p{margin:0 0 6px} .fb p:last-child{margin:0}
+.fb .pts{font-family:var(--f-mono);font-weight:700}
+.stamp{flex:none;display:inline-block;border:3px solid currentColor;border-radius:6px;padding:4px 10px;font-family:var(--f-mono);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:13px;transform:rotate(-5deg);max-width:130px;text-align:center;line-height:1.2}
+.ok .stamp{color:var(--good)} .no .stamp{color:var(--bad)}
+.stamp.fresh{animation:slam .3s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes slam{from{transform:rotate(-5deg) scale(1.9);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.stamp.fresh{animation:none}}
+@media (max-width:520px){.fb{flex-direction:column}}
+.nextrow{display:flex;justify-content:flex-end;margin-top:16px}
+
+/* end */
+.rank{font-family:var(--f-display);font-size:clamp(34px,8vw,56px);text-transform:uppercase;font-weight:700;margin:6px 0 4px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
+.big div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.big b{display:block;font-family:var(--f-mono);font-size:26px}
+.big span{color:var(--muted);font-size:14px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+td.num{font-family:var(--f-mono)}
+.tag{font-family:var(--f-mono);font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.06em}
+.tag.rev{background:var(--warn-bg);color:var(--warn)} .tag.sol{background:var(--good-bg);color:var(--good)}
+textarea{width:100%;font-family:var(--f-mono);font-size:13px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical}
+.note{color:var(--muted);font-size:14px;margin:6px 0 0}
+
+/* field guide */
+.sheet{position:fixed;inset:0;background:rgba(8,12,32,.68);overflow:auto;padding:16px;z-index:10}
+.sheet-in{max-width:980px;margin:0 auto;background:var(--paper);border-radius:14px;padding:20px;border:1px solid var(--line)}
+.sheet-top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
+.sheet-top h2{font-size:30px;text-transform:uppercase}
+.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.gh{font-size:20px;text-transform:uppercase;letter-spacing:.04em;margin:18px 0 10px;color:var(--accent)}
+.gcard{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:10px;padding:12px 14px}
+.gcard h3{font-size:20px;margin-bottom:6px}
+.gcard p{margin:0 0 8px;font-size:15px}
+.gcard .tell{font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.gcard .tell b{color:var(--accent)}
+</style>
+</head>
+<body><a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:50;font:600 13px/1 system-ui,sans-serif;padding:8px 12px;border-radius:8px;background:#fff;color:#111;border:1px solid #888;text-decoration:none">← All games</a>
+<div id="app"></div>
+<script>
+"use strict";
+/* ---------- Content ---------- */
+const CFG = {"slug": "lp7", "title": "Printer Pro Desk", "eyebrow": "PC Support · Learning Plan 7 · Printers", "h1": ["Printer", "Pro", "Desk"], "lede": "The print queue is a mess. Read the complaint, check the printout and the settings, name the cause, then choose the right repair. Every wrong call comes with an explanation.", "q1": "What is the cause?", "desk": "What you find", "says": "Reported", "types": {"drum": {"name": "Drum or toner problem", "how": "A worn or dirty imaging drum, or a bad toner cartridge, leaves lines, streaks or repeating marks on laser prints.", "tell": "Vertical streaks, repeating marks at regular intervals, or a gray background.", "cat": "h"}, "fuser": {"name": "Fuser failure", "how": "The fuser heats and presses toner onto the paper. If it fails, toner doesn’t bond.", "tell": "Toner smears or rubs off, wrinkled pages, a burnt smell.", "cat": "h"}, "pickup": {"name": "Pickup roller or paper path", "how": "Worn or dirty rollers can’t feed paper cleanly, causing jams or several sheets at once.", "tell": "Frequent jams, multi-feeds, or no pickup from the tray.", "cat": "h"}, "inkjet": {"name": "Inkjet nozzles or ink", "how": "Dried ink clogs the nozzles, so prints have gaps or blank bands.", "tell": "Missing colors or white streaks, often after sitting idle.", "cat": "h"}, "thermal": {"name": "Thermal printer problem", "how": "Thermal printers burn an image onto heat-sensitive paper. A dirty heating element or the wrong paper gives faint or striped output.", "tell": "Faded or white-lined receipts.", "cat": "h"}, "impact": {"name": "Impact printer ribbon or head", "how": "Impact printers strike a ribbon against the paper. A worn ribbon or head gives faint or missing characters.", "tell": "Faint dot-matrix output or weak carbon copies.", "cat": "h"}, "spooler": {"name": "Print spooler or queue", "how": "The Windows Print Spooler service holds jobs until they print. A stuck job or a stopped service blocks everything behind it.", "tell": "Jobs stuck on Printing or Deleting while the printer is fine.", "cat": "s"}, "driver": {"name": "Wrong or corrupt driver", "how": "The driver translates the job for the printer. The wrong one causes garbled pages or missing options.", "tell": "Garbage characters, wrong fonts or missing features.", "cat": "s"}, "network": {"name": "Printer address or port", "how": "A network printer whose address changed no longer matches the port configured on the PC.", "tell": "Offline on every PC after a network change, but powered on and ready.", "cat": "s"}, "perms": {"name": "Sharing or permissions", "how": "A shared printer needs the right share and security permissions for each user.", "tell": "Access denied, or one user can’t connect while others can.", "cat": "s"}}, "order": ["drum", "fuser", "pickup", "inkjet", "thermal", "impact", "spooler", "driver", "network", "perms"], "groups": [["h", "Printer hardware"], ["s", "Software and network"]], "tickets": [{"id": "dr1", "t": "drum", "who": "Lisa Park", "dept": "Sales", "dev": "HP LaserJet", "pri": "normal", "says": "Every page has a thin black vertical line down the right side.", "seen": ["The streak is in the same position on every page", "Cleaning the glass and the exterior changed nothing", "The printer’s test page shows the same line", "The imaging drum has about 98,000 pages on it"], "opts": ["drum", "fuser", "pickup", "spooler"], "hint": "A defect in the same place every time points to something inside the print path.", "whyT": "A vertical line in the same position on every page is typically a scratched or dirty drum or a damaged toner cartridge.", "q": "What do you do?", "r": [{"t": "Power off and let it cool, then replace the toner cartridge or imaging drum", "w": "Replace the component that is leaving the mark."}, {"t": "Reinstall the driver", "w": "The line shows on the printer’s own test page, so it isn’t the PC."}, {"t": "Restart the Print Spooler", "w": "The spooler doesn’t affect print quality."}, {"t": "Increase the paper tray capacity", "w": "Paper capacity has nothing to do with a streak."}]}, {"id": "fu1", "t": "fuser", "who": "Gary Sims", "dept": "Finance", "dev": "Brother laser", "pri": "normal", "says": "The pages look fine but the ink wipes off when I rub it with my thumb.", "seen": ["Text smudges and flakes off", "Pages come out wrinkled and very warm", "The machine has printed 200,000 pages", "A fuser and maintenance kit is available"], "opts": ["fuser", "drum", "inkjet", "spooler"], "hint": "What step is supposed to bond the toner to the paper?", "whyT": "Toner that doesn’t bond to the paper means the fuser isn’t heating and pressing properly.", "q": "What is the right approach?", "r": [{"t": "Power off, let it cool, and replace the fuser or install the maintenance kit", "w": "The fuser gets very hot, so let it cool before replacing it."}, {"t": "Replace only the toner cartridge", "w": "Fresh toner will still smear without a working fuser."}, {"t": "Run the nozzle cleaning cycle", "w": "That is for inkjet printers."}, {"t": "Clear the print queue", "w": "The printing itself works, so the queue isn’t the issue."}]}, {"id": "pk1", "t": "pickup", "who": "Mia Lopez", "dept": "Print room", "dev": "Xerox laser", "pri": "normal", "says": "It keeps jamming, and sometimes it grabs several sheets at once.", "seen": ["Jams occur at the paper tray area", "The rollers look shiny and glazed", "Paper has been stored in a humid closet", "Prints from the bypass tray feed fine"], "opts": ["pickup", "drum", "fuser", "perms"], "hint": "Where in the printer does paper first get pulled in?", "whyT": "Jams and multi-sheet feeds from the tray point to worn or dirty pickup rollers, sometimes worsened by damp paper.", "q": "What do you do?", "r": [{"t": "Clean or replace the pickup roller and use fresh, dry paper", "w": "The tray feed is the failing part, and humid paper makes it worse."}, {"t": "Replace the drum", "w": "The drum doesn’t move paper."}, {"t": "Reinstall the printer driver", "w": "Software doesn’t cause physical jams."}, {"t": "Reset the network settings", "w": "Network settings don’t feed paper."}]}, {"id": "ik1", "t": "inkjet", "who": "Aisha Khan", "dept": "Design", "dev": "Epson inkjet", "pri": "normal", "says": "Printouts have white bands and some colors are missing. The printer sat unused for three weeks.", "seen": ["The nozzle check pattern has missing lines", "Ink levels show half full", "The printer was idle for three weeks", "Size and alignment are otherwise correct"], "opts": ["inkjet", "drum", "thermal", "driver"], "hint": "What happens to ink in a nozzle that sits unused?", "whyT": "Gaps and missing colors after sitting idle point to dried ink clogging the nozzles.", "q": "What do you run?", "r": [{"t": "The head cleaning cycle, then a nozzle check and alignment", "w": "Cleaning clears the nozzles and the check confirms it."}, {"t": "Replace the fuser", "w": "Inkjets don’t have a fuser."}, {"t": "Restart the Print Spooler", "w": "The spooler isn’t the cause of missing colors."}, {"t": "Install a new driver", "w": "The driver didn’t cause clogged nozzles."}]}, {"id": "th1", "t": "thermal", "who": "Ben Okafor", "dept": "Retail", "dev": "Receipt printer", "pri": "normal", "says": "Receipts are fading and have white lines through them.", "seen": ["The printer uses heat-sensitive paper", "White stripes appear on every receipt", "The print head has dust and residue", "The paper roll is a cheap generic brand"], "opts": ["thermal", "inkjet", "impact", "drum"], "hint": "There is no ink or toner in this printer. What makes the image?", "whyT": "Faint, striped receipts on heat-sensitive paper point to a dirty thermal print head or incorrect paper.", "q": "What is the fix?", "r": [{"t": "Power off, clean the print head with isopropyl alcohol, and use the correct thermal paper", "w": "A clean head and the right paper restore the image."}, {"t": "Add ink", "w": "Thermal printers don’t use ink."}, {"t": "Replace the ribbon", "w": "Thermal printers have no ribbon."}, {"t": "Replace the drum", "w": "Thermal printers have no drum."}]}, {"id": "im1", "t": "impact", "who": "Warehouse", "dept": "Shipping", "dev": "Dot-matrix printer", "pri": "normal", "says": "The multi-part shipping forms are coming out faint, with missing dots.", "seen": ["An impact printer printing carbon-copy forms", "The ribbon is frayed and dry", "Some characters have missing dots", "The print head pins look clean"], "opts": ["impact", "thermal", "inkjet", "fuser"], "hint": "What strikes what against the paper in this printer?", "whyT": "Faint output and missing dots on an impact printer point to a worn ribbon.", "q": "What is the fix?", "r": [{"t": "Replace the ribbon and check the print head gap", "w": "A fresh ribbon restores contrast, and the gap controls how hard it strikes."}, {"t": "Replace the toner", "w": "Impact printers don’t use toner."}, {"t": "Run the nozzle cleaning cycle", "w": "That is an inkjet feature."}, {"t": "Clean the head with isopropyl alcohol", "w": "That’s for thermal heads. This printer uses a ribbon."}]}, {"id": "sp1", "t": "spooler", "who": "Priya Raman", "dept": "Marketing", "dev": "Windows 11 PC", "pri": "normal", "says": "I sent a print job an hour ago. It says Printing but nothing has printed and I can’t delete it.", "seen": ["The queue shows one job stuck on Printing", "Cancel does nothing", "The printer panel shows Ready", "Other users can print through the same printer"], "opts": ["spooler", "driver", "network", "perms"], "hint": "The printer is ready and others can print. Where is the job stuck?", "whyT": "A stuck job that can’t be cancelled while the printer is ready is a Print Spooler problem on the PC.", "q": "What do you do?", "r": [{"t": "Stop the Print Spooler service, clear the spool folder, then start the service again", "w": "That clears the stuck job so the queue moves."}, {"t": "Replace the toner", "w": "The printer is ready and has toner."}, {"t": "Replace the network cable", "w": "Other users print fine over the same network."}, {"t": "Reset the printer to factory defaults", "w": "The printer works. The PC’s queue is stuck."}]}, {"id": "dv1", "t": "driver", "who": "Raj Patel", "dept": "Finance", "dev": "Windows PC", "pri": "normal", "says": "Our new printer prints pages of random symbols instead of my document.", "seen": ["Pages are full of random characters", "The generic “Text Only” driver is installed", "The printer supports PCL and PostScript", "Other users with the correct driver print fine"], "opts": ["driver", "spooler", "perms", "network"], "hint": "What translates the PC’s document into the printer’s language?", "whyT": "Garbled output usually means the wrong or corrupt driver. Here the generic driver doesn’t match the printer’s language.", "q": "What do you do?", "r": [{"t": "Install the correct manufacturer driver for the printer (PCL or PostScript)", "w": "The right driver speaks the printer’s language."}, {"t": "Replace the toner", "w": "The printing works. The content is wrong."}, {"t": "Restart the router", "w": "The network delivers the job fine."}, {"t": "Clear a paper jam", "w": "There is no jam."}]}, {"id": "nw1", "t": "network", "who": "Front desk", "dept": "Admin", "dev": "Network printer", "pri": "high", "says": "The printer worked yesterday. Today every PC says it’s offline, but it’s on and ready.", "seen": ["The printer shows Ready on its own display", "Its IP changed from 192.168.1.60 to 192.168.1.84 after a router reboot", "The PCs use a TCP/IP port pointing to 192.168.1.60", "ping 192.168.1.60 fails"], "opts": ["network", "spooler", "driver", "perms"], "hint": "Where do the PCs think the printer is?", "whyT": "The printer’s address changed but the PCs’ ports still point to the old address. That is an address and port mismatch.", "q": "What is the lasting fix?", "r": [{"t": "Give the printer a static IP or a DHCP reservation, and update the PC port to match", "w": "Keep the address stable so the port never goes stale."}, {"t": "Reinstall every driver", "w": "The drivers are fine. The address is wrong."}, {"t": "Replace the printer", "w": "The printer works."}, {"t": "Clear the spooler on every PC", "w": "The queue isn’t the problem. The destination is."}]}, {"id": "pm1", "t": "perms", "who": "Tara Brooks", "dept": "Executive Office", "dev": "Shared printer", "pri": "normal", "says": "I can see the shared printer on the server but I get “Access denied” when I try to connect.", "seen": ["The printer is shared from print server PS01", "Tara’s account is not in any print group", "The Security tab grants Print only to the Accounting group", "Other users connect without trouble"], "opts": ["perms", "driver", "network", "spooler"], "hint": "Who is allowed to use this printer?", "whyT": "Access denied to a shared printer means her account lacks the Print permission.", "q": "What do you do?", "r": [{"t": "Add Tara to the group that has the Print permission, or grant Print on the Security tab", "w": "Give her the right access through the group."}, {"t": "Reinstall the driver", "w": "The message is about permission, not drivers."}, {"t": "Replace the toner", "w": "The toner isn’t involved."}, {"t": "Restart the printer", "w": "The printer is fine. The permission is missing."}]}, {"id": "dr2", "t": "drum", "who": "Dev Patel", "dept": "IT", "dev": "Canon laser", "pri": "normal", "says": "There’s a faint gray shadow over the whole page and a smudge that repeats down the page.", "seen": ["The same mark repeats about every 3 inches", "Gray background on all pages", "The roller’s circumference matches the repeat distance", "The toner is full"], "opts": ["drum", "fuser", "pickup", "driver"], "hint": "What does a mark that repeats at a regular distance tell you about the part that made it?", "whyT": "A mark that repeats at a regular interval matches the circumference of a roller or drum, so the drum or a dirty roller is the cause.", "q": "What do you do?", "r": [{"t": "Replace the drum or clean the affected roller", "w": "Fix the rotating part that leaves the repeating mark."}, {"t": "Reinstall the driver", "w": "The defect is physical, not software."}, {"t": "Replace the ribbon", "w": "Laser printers have no ribbon."}, {"t": "Clear the print queue", "w": "The queue doesn’t produce marks on paper."}]}], "tell": "Tell-tale signs", "topics": [["all", "Mixed", "hardware, software and network problems", null], ["hw", "Printer hardware", "laser, inkjet, thermal and impact", ["h"]], ["sw", "Software and network", "spooler, drivers, ports and permissions", ["s"]]], "ranks": [{"min": 0.9, "name": "Senior Technician", "blurb": "Sharp diagnosis and the right call nearly every time. Ready for this part of the exam."}, {"min": 0.75, "name": "Tier 2 Technician", "blurb": "Solid work. Check the topics below that cost you points and play another shift."}, {"min": 0.55, "name": "Tier 1 Technician", "blurb": "You have the basics. Open the cheat sheet and focus on the giveaways, then try again."}, {"min": 0, "name": "Help Desk Intern", "blurb": "Everyone starts here. Read the cheat sheet, then take another shift."}], "guide": "cheat sheet", "guideTitle": "Cheat sheet", "byLabel": "By topic"};
+const TYPES = CFG.types, TICKETS = CFG.tickets, TYPE_ORDER = CFG.order, GROUPS = CFG.groups;
+Object.values(TYPES).forEach(t=>{ t.cat=t.cat||GROUPS[0][0]; });
+const BY_ID = Object.fromEntries(TICKETS.map((t,i)=>[t.id,Object.assign({n:i},t)]));
+
+const RANKS = CFG.ranks;
+
+/* ---------- State ---------- */
+let S = {screen:"start", len:12, topic:"all", deck:[], i:0, score:0, streak:0, bestStreak:0, log:[], guide:false};
+let FX = {fresh:null, focus:null};   // transient, never saved
+let BEST = null;
+try{ BEST = JSON.parse(localStorage.getItem("tg-best-"+CFG.slug)||"null"); }catch(e){ BEST = null; }
+
+const $app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; };
+const LET = ["A","B","C","D"];
+
+const TOPICS = CFG.topics||null;
+function pool(){ const t=TOPICS&&TOPICS.find(x=>x[0]===S.topic); return TICKETS.filter(k=>!t||!t[3]||t[3].includes(TYPES[k.t].cat)); }
+function effLen(n){ const c=pool().length; return n===0?c:Math.min(n,c); }
+function startShift(){
+  const ids = shuffle(pool().map(t=>t.id)).slice(0,effLen(S.len));
+  S.deck = ids; S.i=0; S.score=0; S.streak=0; S.bestStreak=0; S.screen="play";
+  S.log = ids.map(id=>({id, to:shuffle(BY_ID[id].opts), ro:shuffle([0,1,2,3]), tp:null, rp:null, hint:false, ptsT:0, bonT:0, ptsR:0, bonR:0}));
+  FX.focus = "top";
+  render();
+}
+function pickType(k){
+  const L=S.log[S.i], T=BY_ID[L.id]; if(L.tp!==null) return;
+  L.tp=k;
+  if(k===T.t){ L.bonT=Math.min(50,S.streak*10); L.ptsT=100; S.score+=100+L.bonT; S.streak++; S.bestStreak=Math.max(S.bestStreak,S.streak); }
+  else S.streak=0;
+  FX.fresh="type"; FX.focus="fbT"; render();
+}
+function pickResp(idx){
+  const L=S.log[S.i]; if(L.tp===null||L.rp!==null) return;
+  L.rp=idx;
+  if(idx===0){ L.bonR=Math.min(50,S.streak*10); L.ptsR=100; S.score+=100+L.bonR; S.streak++; S.bestStreak=Math.max(S.bestStreak,S.streak); }
+  else S.streak=0;
+  FX.fresh="resp"; FX.focus="fbR"; render();
+}
+function useHint(){ const L=S.log[S.i]; if(L.hint||L.tp!==null) return; L.hint=true; S.score=Math.max(0,S.score-40); FX.focus="hint"; render(); }
+function next(){
+  if(S.i+1>=S.deck.length){ finish(); return; }
+  S.i++; FX.focus="top"; render();
+}
+function stats(){
+  const n=S.log.length;
+  const dOK=S.log.filter(l=>l.tp===BY_ID[l.id].t).length;
+  const rOK=S.log.filter(l=>l.rp===0).length;
+  const acc=n?(dOK+rOK)/(2*n):0;
+  const rank=RANKS.find(r=>acc>=r.min);
+  const per={};
+  S.log.forEach(l=>{ const T=BY_ID[l.id]; const p=per[T.t]||(per[T.t]={seen:0,d:0,r:0}); p.seen++; if(l.tp===T.t)p.d++; if(l.rp===0)p.r++; });
+  return {n,dOK,rOK,acc,rank,per};
+}
+function finish(){
+  S.screen="end";
+  const st=stats();
+  if(!BEST || S.score>BEST.score){ BEST={score:S.score,rank:st.rank.name,len:S.log.length}; try{localStorage.setItem("tg-best-"+CFG.slug,JSON.stringify(BEST));}catch(e){} }
+  FX.focus="top"; render();
+}
+function shareText(){
+  const st=stats();
+  const review=TYPE_ORDER.filter(k=>st.per[k]&&(st.per[k].d<st.per[k].seen||st.per[k].r<st.per[k].seen)).map(k=>TYPES[k].name);
+  return CFG.title+"\nRank: "+st.rank.name+"\nScore: "+S.score+"\nDiagnosis: "+st.dOK+"/"+st.n+"\nResponse: "+st.rOK+"/"+st.n+"\nBest streak: "+S.bestStreak+"\nReview: "+(review.length?review.join(", "):"nothing, clean shift");
+}
+
+/* ---------- Views ---------- */
+function startView(){
+  const lens=[[8,"Quick"],[12,"Full shift"],[0,"Overtime"]];
+  const seen=[]; const opts=[];
+  lens.forEach(l=>{ const e=effLen(l[0]); if(seen.includes(e)) return; seen.push(e); opts.push([l[0],l[1],e]); });
+  return `
+  <section class="hero">
+    <div class="eyebrow">${esc(CFG.eyebrow)}</div>
+    <h1>${esc(CFG.h1[0])} <span>${esc(CFG.h1[1])}</span> ${esc(CFG.h1[2])}</h1>
+    <p class="lede">${esc(CFG.lede)}</p>
+  </section>
+  <div class="panel">${TOPICS?`<h2>Topic</h2>
+    <div class="seg" role="group" aria-label="Topic">
+      ${TOPICS.map(t=>`<button type="button" data-act="topic" data-t="${t[0]}" aria-pressed="${S.topic===t[0]}">${t[1]}<small>${t[2]}</small></button>`).join("")}
+    </div>`:""}
+    <h2 ${TOPICS?'style="margin-top:18px"':""}>Shift length</h2>
+    <div class="seg" role="group" aria-label="Shift length">
+      ${opts.map(o=>`<button type="button" data-act="len" data-n="${o[0]}" aria-pressed="${effLen(S.len)===o[2]}">${o[1]} · ${o[2]} tickets<small>about ${Math.max(5,Math.round(o[2]*1.7/5)*5)} min</small></button>`).join("")}
+    </div>
+    <div class="row">
+      <button type="button" class="btn" data-act="start" id="startBtn">Start shift</button>
+      <button type="button" class="btn ghost" data-act="guide">Open ${CFG.guide}</button>
+      ${BEST?`<span class="best">Best: ${BEST.score} pts · ${esc(BEST.rank)}</span>`:""}
+    </div>
+  </div>
+  <div class="panel"><h2>How scoring works</h2>
+    <ul class="rules">
+      <li><b>+100</b>for the right diagnosis</li>
+      <li><b>+100</b>for the right response</li>
+      <li><b>+10 each</b>streak bonus, up to +50</li>
+      <li><b>−40</b>for using a hint</li>
+    </ul>
+    <p class="note">Tip: press 1 to 4 to answer. The ${CFG.guide} is open now and closed during a shift.</p>
+  </div>`;
+}
+
+function playView(){
+  const L=S.log[S.i], T=BY_ID[L.id], n=S.deck.length;
+  const segs=S.log.map((_,i)=>`<i class="${i<S.i?"done":i===S.i?"now":""}"></i>`).join("");
+  const tNo=4100+T.n*13+7;
+  let h=`
+  <div class="bar">
+    <div class="segs" aria-hidden="true">${segs}</div>
+    <div class="stats"><span>Ticket <b>${S.i+1}</b>/${n}</span><span>Score <b>${S.score}</b></span><span>Streak <b>${S.streak}</b></span></div>
+  </div>
+  <article class="ticket p-${T.pri}" id="top" tabindex="-1">
+    <header class="tk-head">
+      <span class="tk-id">#${tNo}</span><span class="pri ${T.pri}">${T.pri}</span>
+      <span class="tk-meta">${esc(T.who)} · ${esc(T.dept)} · ${esc(T.dev)}</span>
+    </header>
+    <div class="tk-body">
+      <blockquote class="says" data-l="${esc(CFG.says)}">“${esc(T.says.replace(/^“|”$/g,""))}”</blockquote>
+      <div class="desk"><h3>${esc(CFG.desk)}</h3><ul>${T.seen.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div>
+    </div>
+  </article>`;
+
+  /* stage 1 */
+  const done1=L.tp!==null;
+  h+=`<section class="stage" aria-labelledby="s1"><h2 id="s1"><span class="step">1</span>${esc(CFG.q1)}</h2>
+  <div class="opts ${done1?"locked":""}" role="group" aria-label="Options">`;
+  L.to.forEach((k,i)=>{
+    let st="";
+    if(done1){ if(k===T.t) st=(L.tp===k)?"right":"reveal"; else if(k===L.tp) st="wrong"; }
+    h+=`<button type="button" class="opt type ${st}" data-act="type" data-k="${k}" ${done1?"disabled":""}><span class="k">${LET[i]}</span><span>${esc(TYPES[k].name)}</span></button>`;
+  });
+  h+=`</div>`;
+  if(!done1){
+    h+=`<div class="hintrow"><button type="button" class="btn ghost small" data-act="hint" ${L.hint?"disabled":""}>${L.hint?"Hint used":"Show a hint (−40)"}</button>${L.hint?`<span class="hint" id="hint" tabindex="-1">${esc(T.hint)}</span>`:""}</div>`;
+  } else {
+    const ok=L.tp===T.t, fresh=FX.fresh==="type"?" fresh":"";
+    h+=`<div class="fb ${ok?"ok":"no"}" id="fbT" tabindex="-1" role="status">
+      <span class="stamp${fresh}">${ok?"Confirmed":"Misdiagnosed"}</span>
+      <div>${ok
+        ?`<p><b>${esc(TYPES[T.t].name)}.</b> ${esc(T.whyT)}</p><p class="pts">+${L.ptsT}${L.bonT?` +${L.bonT} streak`:""}</p>`
+        :`<p>You picked <b>${esc(TYPES[L.tp].name)}</b>: ${esc(TYPES[L.tp].how)}</p><p>This ticket was <b>${esc(TYPES[T.t].name)}</b>. ${esc(T.whyT)}</p>`}</div>
+    </div>`;
+  }
+  h+=`</section>`;
+
+  /* stage 2 */
+  if(done1){
+    const done2=L.rp!==null;
+    h+=`<section class="stage" aria-labelledby="s2"><h2 id="s2"><span class="step">2</span>${esc(T.q)}</h2>
+    <div class="opts one ${done2?"locked":""}" role="group" aria-label="Responses">`;
+    L.ro.forEach((ri,i)=>{
+      let st="";
+      if(done2){ if(ri===0) st=(L.rp===0)?"right":"reveal"; else if(ri===L.rp) st="wrong"; }
+      h+=`<button type="button" class="opt ${st}" data-act="resp" data-r="${ri}" ${done2?"disabled":""}><span class="k">${LET[i]}</span><span>${esc(T.r[ri].t)}</span></button>`;
+    });
+    h+=`</div>`;
+    if(done2){
+      const ok=L.rp===0, fresh=FX.fresh==="resp"?" fresh":"";
+      h+=`<div class="fb ${ok?"ok":"no"}" id="fbR" tabindex="-1" role="status">
+        <span class="stamp${fresh}">${ok?"Resolved":"Wrong call"}</span>
+        <div>${ok
+          ?`<p>${esc(T.r[0].w)}</p><p class="pts">+${L.ptsR}${L.bonR?` +${L.bonR} streak`:""}</p>`
+          :`<p><b>Why not:</b> ${esc(T.r[L.rp].w)}</p><p><b>Better:</b> ${esc(T.r[0].t)}. ${esc(T.r[0].w)}</p>`}</div>
+      </div>
+      <div class="nextrow"><button type="button" class="btn" data-act="next" id="nextBtn">${S.i+1>=n?"Finish shift":"Next ticket"}</button></div>`;
+    }
+    h+=`</section>`;
+  }
+  return h;
+}
+
+function endView(){
+  const st=stats();
+  const rows=TYPE_ORDER.filter(k=>st.per[k]).map(k=>{
+    const p=st.per[k], miss=p.d<p.seen||p.r<p.seen;
+    return `<tr><td>${esc(TYPES[k].name)}</td><td class="num">${p.d}/${p.seen}</td><td class="num">${p.r}/${p.seen}</td><td><span class="tag ${miss?"rev":"sol"}">${miss?"Review":"Solid"}</span></td></tr>`;
+  }).join("");
+  const txt=shareText();
+  return `
+  <section class="hero" id="top" tabindex="-1">
+    <div class="eyebrow">Shift complete</div>
+    <div class="rank">${esc(st.rank.name)}</div>
+    <p class="lede">${esc(st.rank.blurb)}</p>
+  </section>
+  <div class="big">
+    <div><b>${S.score}</b><span>Score${BEST&&BEST.score===S.score?" (new best)":""}</span></div>
+    <div><b>${st.dOK}/${st.n}</b><span>Diagnoses</span></div>
+    <div><b>${st.rOK}/${st.n}</b><span>Responses</span></div>
+    <div><b>${S.bestStreak}</b><span>Best streak</span></div>
+  </div>
+  <div class="panel"><h2>${esc(CFG.byLabel)}</h2>
+    <div class="tablewrap"><table><thead><tr><th>Type</th><th>Diagnosed</th><th>Responded</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  </div>
+  <div class="panel"><h2>Your results</h2>
+    <textarea id="share" rows="8" readonly aria-label="Results text">${esc(txt)}</textarea>
+    <div class="row"><button type="button" class="btn small" data-act="copy">Copy results</button><span class="note" id="copymsg" role="status"></span></div>
+    <p class="note">Paste this into the course site if your instructor asks for it.</p>
+  </div>
+  <div class="row">
+    <button type="button" class="btn" data-act="start">Play another shift</button>
+    <button type="button" class="btn ghost" data-act="guide">Open ${CFG.guide}</button>
+    <button type="button" class="btn ghost" data-act="home">Change shift length</button>
+  </div>`;
+}
+
+function guideView(){
+  const sec=GROUPS.map(g=>`<h3 class="gh">${g[1]}</h3><div class="guide">${TYPE_ORDER.filter(k=>TYPES[k].cat===g[0]).map(k=>`<div class="gcard"><h3>${esc(TYPES[k].name)}</h3><p>${esc(TYPES[k].how)}</p><div class="tell"><b>${esc(CFG.tell)}:</b> ${esc(TYPES[k].tell)}</div></div>`).join("")}</div>`).join("");
+  return `<div class="sheet" id="sheet"><div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="gt">
+    <div class="sheet-top"><h2 id="gt">${esc(CFG.guideTitle)}</h2><button type="button" class="btn small" data-act="guideclose" id="gclose">Close</button></div>
+    ${sec}
+  </div></div>`;
+}
+
+/* ---------- Render + events ---------- */
+function render(){
+  const body = S.screen==="start"?startView(): S.screen==="play"?playView(): endView();
+  $app.innerHTML = body + (S.guide?guideView():"");
+  document.body.classList.toggle("lock", !!S.guide);
+  const f=FX.focus; FX.focus=null; FX.fresh=null;
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const go=(el,opts)=>{ if(!el) return; try{ el.focus({preventScroll:true}); }catch(e){} el.scrollIntoView({block:opts||"nearest",behavior:reduce?"auto":"smooth"}); };
+  if(S.guide){ document.getElementById("gclose")?.focus(); return; }
+  if(f==="top"){ window.scrollTo(0,0); document.getElementById("top")?.focus({preventScroll:true}); }
+  else if(f==="fbT") go(document.getElementById("fbT"),"center");
+  else if(f==="fbR") go(document.getElementById("fbR"),"center");
+  else if(f==="hint") go(document.getElementById("hint"));
+}
+
+$app.addEventListener("click", e=>{
+  const b=e.target.closest("[data-act]"); if(!b||b.disabled) return;
+  const a=b.dataset.act;
+  if(a==="len"){ S.len=+b.dataset.n; render(); document.querySelector('[data-act="len"][aria-pressed="true"]')?.focus(); }
+  else if(a==="topic"){ S.topic=b.dataset.t; render(); document.querySelector('[data-act="topic"][aria-pressed="true"]')?.focus(); }
+  else if(a==="start") startShift();
+  else if(a==="type") pickType(b.dataset.k);
+  else if(a==="resp") pickResp(+b.dataset.r);
+  else if(a==="hint") useHint();
+  else if(a==="next") next();
+  else if(a==="home"){ S.screen="start"; FX.focus="top"; render(); }
+  else if(a==="guide"){ S.guide=true; S.guideFrom=b; render(); }
+  else if(a==="guideclose"){ closeGuide(); }
+  else if(a==="copy"){
+    const ta=document.getElementById("share"), msg=document.getElementById("copymsg");
+    const fallback=()=>{ ta.focus(); ta.select(); msg.textContent="Press Ctrl+C (or Cmd+C) to copy."; };
+    try{ navigator.clipboard.writeText(ta.value).then(()=>{msg.textContent="Copied.";},fallback); }catch(err){ fallback(); }
+  }
+});
+function closeGuide(){
+  S.guide=false; delete S.guideFrom; render();
+  const t=S.screen==="start"?document.getElementById("startBtn"):document.querySelector('[data-act="guide"]');
+  t?.focus({preventScroll:true});
+}
+document.addEventListener("keydown", e=>{
+  if(e.key==="Escape" && S.guide){ closeGuide(); return; }
+  if(S.screen!=="play"||S.guide||e.ctrlKey||e.metaKey||e.altKey) return;
+  const m={"1":0,"2":1,"3":2,"4":3,a:0,b:1,c:2,d:3}[e.key.toLowerCase()];
+  if(m===undefined) return;
+  const group=document.querySelector(".opts:not(.locked)"); if(!group) return;
+  group.querySelectorAll(".opt")[m]?.click();
+});
+
+/* Keep the player's place across republishes. */
+window.claude?.hot?.snapshot(()=>({screen:S.screen,len:S.len,topic:S.topic,deck:S.deck,i:S.i,score:S.score,streak:S.streak,bestStreak:S.bestStreak,log:S.log}));
+const boot=(data)=>{ if(data&&data.screen&&data.log){ Object.assign(S,data); S.guide=false; } render(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

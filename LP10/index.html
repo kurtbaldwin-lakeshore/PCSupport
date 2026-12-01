@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cloud and VM Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: a help-desk ticket queue. Paper-blue page, white tickets, a dark console block for what the tech sees,
+   and rubber-stamp verdicts as the one bold moment. Layout: single centered column, one ticket at a time. */
+:root{
+  --ink:#16204d; --muted:#525d7d; --paper:#eef1f8; --card:#ffffff; --line:#cdd5e6;
+  --accent:#0f6674; --accent-bg:#dff1f3; --navy:#1e2761;
+  --good:#14653a; --good-bg:#e0f5e7; --bad:#a32020; --bad-bg:#fde6e6; --warn:#a24a08; --warn-bg:#fdf0d2;
+  --console:#121a40; --console-ink:#d9e3ff; --console-dim:#8fa0d6;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ink:#e9edfa; --muted:#a6b0d2; --paper:#0e1530; --card:#172046; --line:#2b3768;
+    --accent:#63c6d6; --accent-bg:#133a49; --navy:#a9b8ff;
+    --good:#74d89a; --good-bg:#14372a; --bad:#ff9a9a; --bad-bg:#3d1b24; --warn:#f2ad63; --warn-bg:#3b2d14;
+    --console:#0a1030; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ink:#e9edfa; --muted:#a6b0d2; --paper:#0e1530; --card:#172046; --line:#2b3768;
+  --accent:#63c6d6; --accent-bg:#133a49; --navy:#a9b8ff;
+  --good:#74d89a; --good-bg:#14372a; --bad:#ff9a9a; --bad-bg:#3d1b24; --warn:#f2ad63; --warn-bg:#3b2d14;
+  --console:#0a1030; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5}
+body.lock{overflow:hidden}
+#app{max-width:880px;margin:0 auto;padding:20px 16px 56px}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;line-height:1.1}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono)}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* buttons */
+.btn{border:2px solid var(--navy);background:var(--navy);color:#fff;border-radius:10px;padding:12px 20px;font-weight:600;font-size:16px}
+:root[data-theme="dark"] .btn{color:#0e1530}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn{color:#0e1530}}
+.btn:hover{filter:brightness(1.1)}
+.btn.ghost{background:transparent;color:var(--navy)}
+.btn.small{padding:8px 14px;font-size:14px}
+
+/* start */
+.hero{padding:28px 0 8px}
+.hero h1{font-size:clamp(40px,9vw,72px);font-weight:700;text-transform:uppercase;letter-spacing:-.01em;margin:10px 0 14px}
+.hero h1 span{color:var(--accent)}
+.lede{max-width:60ch;font-size:18px;color:var(--ink)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:18px}
+.panel h2{font-size:20px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.02em}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{border:2px solid var(--line);background:transparent;border-radius:10px;padding:10px 16px;font-weight:600;min-width:120px;text-align:left}
+.seg button small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.rules li{border-left:4px solid var(--accent);padding:2px 0 2px 12px;font-size:15px}
+.rules b{font-family:var(--f-mono);display:block;font-size:20px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.best{color:var(--muted);font-size:14px;font-family:var(--f-mono)}
+
+/* play */
+.bar{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.stats{display:flex;gap:18px;font-family:var(--f-mono);font-size:14px}
+.stats b{font-size:18px}
+.segs{display:flex;gap:4px;flex:1 1 200px;min-width:160px}
+.segs i{height:8px;flex:1;border-radius:4px;background:var(--line)}
+.segs i.done{background:var(--accent)}
+.segs i.now{background:var(--navy)}
+
+.ticket{background:var(--card);border:1px solid var(--line);border-left:8px solid var(--accent);border-radius:12px;overflow:hidden}
+.ticket.p-urgent{border-left-color:var(--bad)} .ticket.p-high{border-left-color:var(--warn)}
+.tk-head{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:12px 18px;border-bottom:2px dashed var(--line);font-family:var(--f-mono);font-size:13px}
+.tk-id{font-weight:700;font-size:15px}
+.pri{padding:1px 8px;border-radius:4px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:12px;background:var(--accent-bg);color:var(--accent)}
+.pri.urgent{background:var(--bad-bg);color:var(--bad)} .pri.high{background:var(--warn-bg);color:var(--warn)}
+.tk-meta{color:var(--muted)}
+.tk-body{padding:16px 18px 18px}
+.says{margin:0 0 14px;font-size:18px;font-weight:500}
+.says::before{content:attr(data-l);display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.desk{background:var(--console);color:var(--console-ink);border-radius:10px;padding:12px 16px}
+.desk h3{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--console-dim);font-weight:500;margin-bottom:8px}
+.desk ul{margin:0;padding:0;list-style:none;font-family:var(--f-mono);font-size:14px;display:grid;gap:5px}
+.desk li{padding-left:18px;position:relative}
+.desk li::before{content:">";position:absolute;left:0;color:var(--console-dim)}
+
+.stage{margin-top:16px}
+.stage h2{font-size:22px;display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.step{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--navy);color:var(--paper);font-family:var(--f-mono);font-size:15px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opts.one{grid-template-columns:1fr}
+@media (max-width:640px){.opts{grid-template-columns:1fr}}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:12px 14px;min-height:56px;width:100%}
+.opt .k{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;background:var(--paper);border:1px solid var(--line);font-family:var(--f-mono);font-size:13px;font-weight:700}
+.opts:not(.locked) .opt:hover{border-color:var(--accent)}
+.opt.type{font-weight:600;font-size:18px;align-items:center}
+.locked .opt{cursor:default}
+.opt.right{border-color:var(--good);background:var(--good-bg)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.opt.reveal{border-color:var(--good);border-style:dashed}
+.hintrow{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.hint{font-size:15px;background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:6px 12px}
+
+.fb{margin-top:12px;border-radius:10px;padding:14px 16px;display:flex;gap:16px;align-items:flex-start;background:var(--card);border:1px solid var(--line)}
+.fb.ok{background:var(--good-bg);border-color:var(--good)} .fb.no{background:var(--bad-bg);border-color:var(--bad)}
+.fb p{margin:0 0 6px} .fb p:last-child{margin:0}
+.fb .pts{font-family:var(--f-mono);font-weight:700}
+.stamp{flex:none;display:inline-block;border:3px solid currentColor;border-radius:6px;padding:4px 10px;font-family:var(--f-mono);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:13px;transform:rotate(-5deg);max-width:130px;text-align:center;line-height:1.2}
+.ok .stamp{color:var(--good)} .no .stamp{color:var(--bad)}
+.stamp.fresh{animation:slam .3s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes slam{from{transform:rotate(-5deg) scale(1.9);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.stamp.fresh{animation:none}}
+@media (max-width:520px){.fb{flex-direction:column}}
+.nextrow{display:flex;justify-content:flex-end;margin-top:16px}
+
+/* end */
+.rank{font-family:var(--f-display);font-size:clamp(34px,8vw,56px);text-transform:uppercase;font-weight:700;margin:6px 0 4px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
+.big div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.big b{display:block;font-family:var(--f-mono);font-size:26px}
+.big span{color:var(--muted);font-size:14px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+td.num{font-family:var(--f-mono)}
+.tag{font-family:var(--f-mono);font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.06em}
+.tag.rev{background:var(--warn-bg);color:var(--warn)} .tag.sol{background:var(--good-bg);color:var(--good)}
+textarea{width:100%;font-family:var(--f-mono);font-size:13px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical}
+.note{color:var(--muted);font-size:14px;margin:6px 0 0}
+
+/* field guide */
+.sheet{position:fixed;inset:0;background:rgba(8,12,32,.68);overflow:auto;padding:16px;z-index:10}
+.sheet-in{max-width:980px;margin:0 auto;background:var(--paper);border-radius:14px;padding:20px;border:1px solid var(--line)}
+.sheet-top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
+.sheet-top h2{font-size:30px;text-transform:uppercase}
+.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.gh{font-size:20px;text-transform:uppercase;letter-spacing:.04em;margin:18px 0 10px;color:var(--accent)}
+.gcard{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:10px;padding:12px 14px}
+.gcard h3{font-size:20px;margin-bottom:6px}
+.gcard p{margin:0 0 8px;font-size:15px}
+.gcard .tell{font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.gcard .tell b{color:var(--accent)}
+</style>
+</head>
+<body><a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:50;font:600 13px/1 system-ui,sans-serif;padding:8px 12px;border-radius:8px;background:#fff;color:#111;border:1px solid #888;text-decoration:none">← All games</a>
+<div id="app"></div>
+<script>
+"use strict";
+/* ---------- Content ---------- */
+const CFG = {"slug": "lp10", "title": "Cloud and VM Desk", "eyebrow": "PC Support · Learning Plan 10 · Virtualization and Cloud", "h1": ["Cloud", "and VM", "Desk"], "lede": "Teams are asking what to run where. Read the request, check the requirements, pick the right cloud or virtualization model, then choose the right follow-up. Every wrong call comes with an explanation.", "q1": "Which model fits?", "desk": "Requirements", "says": "Request", "types": {"iaas": {"name": "IaaS", "how": "Infrastructure as a Service. The provider supplies virtual machines, storage and networking. You manage the OS, patches and apps.", "tell": "You want servers without owning hardware, and full control of the OS.", "cat": "s"}, "paas": {"name": "PaaS", "how": "Platform as a Service. The provider runs the OS and runtime. You deploy code and manage the app and its data.", "tell": "Developers want to deploy apps without managing servers.", "cat": "s"}, "saas": {"name": "SaaS", "how": "Software as a Service. A finished application delivered over the web. You manage users, settings and data.", "tell": "Email, office tools or a CRM used through a browser.", "cat": "s"}, "public": {"name": "Public cloud", "how": "Shared infrastructure owned by a provider and rented on demand.", "tell": "Pay as you go, rapid scaling, no hardware to buy.", "cat": "d"}, "private": {"name": "Private cloud", "how": "Cloud infrastructure dedicated to a single organization, on-site or hosted.", "tell": "Strict regulation or a need for control.", "cat": "d"}, "hybrid": {"name": "Hybrid cloud", "how": "A mix of private and public clouds working together, often keeping sensitive data private and using public cloud for extra capacity.", "tell": "Sensitive data stays on-site while demand spills into the public cloud.", "cat": "d"}, "community": {"name": "Community cloud", "how": "Cloud shared by several organizations with common needs, such as research or government.", "tell": "Several organizations sharing cost and compliance requirements.", "cat": "d"}, "type1": {"name": "Type 1 hypervisor", "how": "Runs directly on the hardware (bare metal) and hosts many VMs. Used in data centers.", "tell": "Server consolidation, with no host OS underneath.", "cat": "v"}, "type2": {"name": "Type 2 hypervisor", "how": "Runs as an application on a host OS such as Windows or macOS. Good for desktop VMs.", "tell": "Testing another OS on a laptop with a tool like VirtualBox.", "cat": "v"}}, "order": ["iaas", "paas", "saas", "public", "private", "hybrid", "community", "type1", "type2"], "groups": [["s", "Service models"], ["d", "Deployment models"], ["v", "Virtualization"]], "tickets": [{"id": "ia1", "t": "iaas", "who": "Startup CTO", "dept": "Startup", "dev": "Needs servers", "pri": "normal", "says": "We need three Windows servers by Friday, but we don’t want to buy hardware or run a data center.", "seen": ["Wants full control of the Windows OS", "No in-house hardware", "Will install its own applications", "Needs to scale up and down"], "opts": ["iaas", "paas", "saas", "public"], "hint": "Who manages the operating system here?", "whyT": "The provider supplies virtual hardware, and the customer manages the OS and apps. That is IaaS.", "q": "Who patches the guest operating system?", "r": [{"t": "You do. The customer manages the guest OS in IaaS", "w": "In IaaS the provider stops at the virtual hardware."}, {"t": "The provider always does", "w": "That is closer to PaaS or SaaS."}, {"t": "Nobody. Cloud VMs update themselves", "w": "They don’t, unless you configure it."}, {"t": "The hypervisor vendor", "w": "The hypervisor vendor manages the hypervisor, not your guest OS."}]}, {"id": "pa1", "t": "paas", "who": "Developer team", "dept": "App development", "dev": "Web app", "pri": "normal", "says": "We just want to push our code and have it run. We don’t want to manage servers or operating systems.", "seen": ["The team writes a Python web app", "Wants automatic scaling", "Doesn’t want OS maintenance", "Will manage the app and its data"], "opts": ["paas", "iaas", "saas", "private"], "hint": "Developers push code, and the platform runs it.", "whyT": "The provider handles the OS and runtime while the customer deploys the app. That is PaaS.", "q": "What does the provider manage in PaaS?", "r": [{"t": "The OS, runtime and underlying infrastructure", "w": "PaaS removes OS and runtime upkeep from the customer."}, {"t": "Only the physical hardware", "w": "That is IaaS, where you still manage the OS."}, {"t": "The application code and data", "w": "The customer owns the app and its data."}, {"t": "User accounts and passwords", "w": "Identity and access remain the customer’s job."}]}, {"id": "sa1", "t": "saas", "who": "Office manager", "dept": "Admin", "dev": "Small office", "pri": "normal", "says": "Everyone needs email and shared documents, but IT is two people. We want zero servers.", "seen": ["Needs email, calendars and document editing", "Used through a web browser", "The provider handles all updates", "IT wants to manage users and permissions only"], "opts": ["saas", "paas", "iaas", "community"], "hint": "A finished app delivered over the web.", "whyT": "A ready-to-use application delivered over the web is SaaS.", "q": "What does the customer still manage in SaaS?", "r": [{"t": "Users, access settings and their data", "w": "SaaS handles everything beneath the app. You still control who gets in and what they store."}, {"t": "The operating system", "w": "The provider manages that in SaaS."}, {"t": "The hypervisor", "w": "That is far below what a SaaS customer sees."}, {"t": "The data center power", "w": "The provider handles the facility."}]}, {"id": "pv1", "t": "private", "who": "Bank", "dept": "Compliance", "dev": "Regulated data", "pri": "normal", "says": "Regulators require our customer data to stay on hardware only we control.", "seen": ["Dedicated infrastructure for one organization", "Strict compliance rules", "Wants cloud-like self-service", "Willing to bear the hardware cost"], "opts": ["private", "public", "hybrid", "community"], "hint": "Is the infrastructure shared with other organizations?", "whyT": "Dedicated cloud infrastructure for a single organization is a private cloud.", "q": "What is the main trade-off?", "r": [{"t": "Higher cost and responsibility in exchange for control", "w": "You own more of the cost and the work."}, {"t": "Lower cost because it’s shared with strangers", "w": "That describes public cloud."}, {"t": "No self-service", "w": "Private clouds can still offer self-service."}, {"t": "Unlimited instant scaling at no cost", "w": "Capacity is limited by the hardware you own."}]}, {"id": "pb1", "t": "public", "who": "Startup", "dept": "Marketing", "dev": "Promo site", "pri": "normal", "says": "We run a promotional site with spiky traffic. We want to pay only for what we use and not buy servers.", "seen": ["Unpredictable traffic", "No capital budget", "Needs rapid elasticity", "Fine with the provider owning the infrastructure"], "opts": ["public", "private", "hybrid", "community"], "hint": "Rented, shared and pay-as-you-go.", "whyT": "Shared infrastructure rented on demand with pay-as-you-go pricing is public cloud.", "q": "Which cloud characteristic lets it grow during spikes and shrink afterwards?", "r": [{"t": "Rapid elasticity", "w": "Resources scale out and back in as demand changes."}, {"t": "Fixed capacity", "w": "Fixed capacity can’t flex with spikes."}, {"t": "On-premises ownership", "w": "Owning hardware is the opposite of pay as you go."}, {"t": "Manual provisioning", "w": "Cloud scaling is mostly automatic and self-service."}]}, {"id": "hy1", "t": "hybrid", "who": "Hospital", "dept": "IT", "dev": "Records and portal", "pri": "normal", "says": "Patient records must stay in our own data center, but our public patient portal needs to scale during flu season.", "seen": ["Sensitive records stay on-premises", "The web portal needs burst capacity", "Wants both to work together", "Already has a private data center"], "opts": ["hybrid", "private", "public", "community"], "hint": "Two clouds working together.", "whyT": "Combining a private cloud for sensitive data with a public cloud for scale is a hybrid cloud.", "q": "Which design fits?", "r": [{"t": "Keep the records in the private cloud and run the portal in the public cloud", "w": "Sensitive data stays private while the portal scales."}, {"t": "Move everything to a free public service", "w": "That risks regulated patient data."}, {"t": "Keep everything on one old server", "w": "That can’t scale with demand."}, {"t": "Copy patient records to employees’ laptops", "w": "That spreads sensitive data and raises the risk."}]}, {"id": "cm1", "t": "community", "who": "University group", "dept": "Research", "dev": "Shared research cloud", "pri": "normal", "says": "Five universities want to share a research cloud and split the cost, with the same privacy rules.", "seen": ["Several organizations with shared needs", "Common compliance requirements", "Costs are shared", "Not open to the public"], "opts": ["community", "public", "private", "hybrid"], "hint": "Who shares the infrastructure?", "whyT": "A cloud shared by organizations with common needs is a community cloud.", "q": "What is the main benefit?", "r": [{"t": "Shared cost and shared compliance requirements", "w": "The group pools resources for common needs."}, {"t": "Complete isolation for one tenant", "w": "That describes a private cloud."}, {"t": "Unlimited access for anyone on the internet", "w": "That describes public access."}, {"t": "No governance needed", "w": "Shared infrastructure needs clear governance."}]}, {"id": "t11", "t": "type1", "who": "Data center", "dept": "Infrastructure", "dev": "Server consolidation", "pri": "normal", "says": "We want to run twenty servers’ workloads on two powerful hosts and move VMs between them for maintenance.", "seen": ["The hypervisor is installed directly on the server hardware", "No general-purpose OS underneath", "Many VMs per host", "Needs live migration"], "opts": ["type1", "type2", "iaas", "private"], "hint": "Is there an operating system underneath the hypervisor?", "whyT": "A hypervisor running directly on the hardware is a Type 1 (bare-metal) hypervisor, used for consolidation.", "q": "Which feature moves a running VM between hosts?", "r": [{"t": "Live migration", "w": "It moves a running VM to another host with little or no downtime."}, {"t": "Cloning to a USB drive", "w": "Cloning copies a VM, it doesn’t move a running one."}, {"t": "Defragmentation", "w": "That rearranges files on a disk."}, {"t": "Disk quotas", "w": "Quotas limit storage use."}]}, {"id": "t21", "t": "type2", "who": "Student", "dept": "IT lab", "dev": "Windows laptop", "pri": "normal", "says": "I want to test Linux on my Windows laptop without changing the laptop.", "seen": ["Windows 11 host with VirtualBox installed", "A Linux ISO is ready", "The laptop is used for daily work", "No enterprise features are needed"], "opts": ["type2", "type1", "paas", "public"], "hint": "The hypervisor is an application on top of Windows.", "whyT": "A hypervisor installed as an app on a host OS is a Type 2 hypervisor.", "q": "The VM is very slow. What should you check?", "r": [{"t": "That it has enough RAM and CPU cores, and that virtualization (VT-x or AMD-V) is enabled in BIOS or UEFI", "w": "Resources and hardware virtualization support are the usual causes."}, {"t": "Disable the host’s network card", "w": "That doesn’t speed up a VM."}, {"t": "Format the host drive", "w": "That destroys the host."}, {"t": "Delete the ISO from the folder", "w": "The ISO isn’t what is slowing the VM."}]}, {"id": "ia2", "t": "iaas", "who": "Retail IT", "dept": "IT", "dev": "Legacy ERP", "pri": "normal", "says": "Our legacy ERP needs a specific Linux version and custom drivers. Can we run it in the cloud?", "seen": ["Needs a specific OS version", "Uses custom drivers", "The vendor does not support a managed platform", "Wants only VMs and networking from the provider"], "opts": ["iaas", "saas", "paas", "hybrid"], "hint": "How much control over the OS does this app need?", "whyT": "Needing control over the OS and drivers while the provider supplies only the virtual infrastructure is IaaS.", "q": "In this model, what is the provider responsible for?", "r": [{"t": "The physical hardware, hypervisor and networking", "w": "That’s the provider’s side of IaaS."}, {"t": "The guest OS patches", "w": "The customer manages the guest OS in IaaS."}, {"t": "The ERP application", "w": "The customer runs the ERP."}, {"t": "The company’s data", "w": "The company owns and protects its data."}]}], "tell": "Pick it when", "ranks": [{"min": 0.9, "name": "Senior Technician", "blurb": "Sharp diagnosis and the right call nearly every time. Ready for this part of the exam."}, {"min": 0.75, "name": "Tier 2 Technician", "blurb": "Solid work. Check the topics below that cost you points and play another shift."}, {"min": 0.55, "name": "Tier 1 Technician", "blurb": "You have the basics. Open the cheat sheet and focus on the giveaways, then try again."}, {"min": 0, "name": "Help Desk Intern", "blurb": "Everyone starts here. Read the cheat sheet, then take another shift."}], "guide": "cheat sheet", "guideTitle": "Cheat sheet", "byLabel": "By topic"};
+const TYPES = CFG.types, TICKETS = CFG.tickets, TYPE_ORDER = CFG.order, GROUPS = CFG.groups;
+Object.values(TYPES).forEach(t=>{ t.cat=t.cat||GROUPS[0][0]; });
+const BY_ID = Object.fromEntries(TICKETS.map((t,i)=>[t.id,Object.assign({n:i},t)]));
+
+const RANKS = CFG.ranks;
+
+/* ---------- State ---------- */
+let S = {screen:"start", len:12, topic:"all", deck:[], i:0, score:0, streak:0, bestStreak:0, log:[], guide:false};
+let FX = {fresh:null, focus:null};   // transient, never saved
+let BEST = null;
+try{ BEST = JSON.parse(localStorage.getItem("tg-best-"+CFG.slug)||"null"); }catch(e){ BEST = null; }
+
+const $app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; };
+const LET = ["A","B","C","D"];
+
+const TOPICS = CFG.topics||null;
+function pool(){ const t=TOPICS&&TOPICS.find(x=>x[0]===S.topic); return TICKETS.filter(k=>!t||!t[3]||t[3].includes(TYPES[k.t].cat)); }
+function effLen(n){ const c=pool().length; return n===0?c:Math.min(n,c); }
+function startShift(){
+  const ids = shuffle(pool().map(t=>t.id)).slice(0,effLen(S.len));
+  S.deck = ids; S.i=0; S.score=0; S.streak=0; S.bestStreak=0; S.screen="play";
+  S.log = ids.map(id=>({id, to:shuffle(BY_ID[id].opts), ro:shuffle([0,1,2,3]), tp:null, rp:null, hint:false, ptsT:0, bonT:0, ptsR:0, bonR:0}));
+  FX.focus = "top";
+  render();
+}
+function pickType(k){
+  const L=S.log[S.i], T=BY_ID[L.id]; if(L.tp!==null) return;
+  L.tp=k;
+  if(k===T.t){ L.bonT=Math.min(50,S.streak*10); L.ptsT=100; S.score+=100+L.bonT; S.streak++; S.bestStreak=Math.max(S.bestStreak,S.streak); }
+  else S.streak=0;
+  FX.fresh="type"; FX.focus="fbT"; render();
+}
+function pickResp(idx){
+  const L=S.log[S.i]; if(L.tp===null||L.rp!==null) return;
+  L.rp=idx;
+  if(idx===0){ L.bonR=Math.min(50,S.streak*10); L.ptsR=100; S.score+=100+L.bonR; S.streak++; S.bestStreak=Math.max(S.bestStreak,S.streak); }
+  else S.streak=0;
+  FX.fresh="resp"; FX.focus="fbR"; render();
+}
+function useHint(){ const L=S.log[S.i]; if(L.hint||L.tp!==null) return; L.hint=true; S.score=Math.max(0,S.score-40); FX.focus="hint"; render(); }
+function next(){
+  if(S.i+1>=S.deck.length){ finish(); return; }
+  S.i++; FX.focus="top"; render();
+}
+function stats(){
+  const n=S.log.length;
+  const dOK=S.log.filter(l=>l.tp===BY_ID[l.id].t).length;
+  const rOK=S.log.filter(l=>l.rp===0).length;
+  const acc=n?(dOK+rOK)/(2*n):0;
+  const rank=RANKS.find(r=>acc>=r.min);
+  const per={};
+  S.log.forEach(l=>{ const T=BY_ID[l.id]; const p=per[T.t]||(per[T.t]={seen:0,d:0,r:0}); p.seen++; if(l.tp===T.t)p.d++; if(l.rp===0)p.r++; });
+  return {n,dOK,rOK,acc,rank,per};
+}
+function finish(){
+  S.screen="end";
+  const st=stats();
+  if(!BEST || S.score>BEST.score){ BEST={score:S.score,rank:st.rank.name,len:S.log.length}; try{localStorage.setItem("tg-best-"+CFG.slug,JSON.stringify(BEST));}catch(e){} }
+  FX.focus="top"; render();
+}
+function shareText(){
+  const st=stats();
+  const review=TYPE_ORDER.filter(k=>st.per[k]&&(st.per[k].d<st.per[k].seen||st.per[k].r<st.per[k].seen)).map(k=>TYPES[k].name);
+  return CFG.title+"\nRank: "+st.rank.name+"\nScore: "+S.score+"\nDiagnosis: "+st.dOK+"/"+st.n+"\nResponse: "+st.rOK+"/"+st.n+"\nBest streak: "+S.bestStreak+"\nReview: "+(review.length?review.join(", "):"nothing, clean shift");
+}
+
+/* ---------- Views ---------- */
+function startView(){
+  const lens=[[8,"Quick"],[12,"Full shift"],[0,"Overtime"]];
+  const seen=[]; const opts=[];
+  lens.forEach(l=>{ const e=effLen(l[0]); if(seen.includes(e)) return; seen.push(e); opts.push([l[0],l[1],e]); });
+  return `
+  <section class="hero">
+    <div class="eyebrow">${esc(CFG.eyebrow)}</div>
+    <h1>${esc(CFG.h1[0])} <span>${esc(CFG.h1[1])}</span> ${esc(CFG.h1[2])}</h1>
+    <p class="lede">${esc(CFG.lede)}</p>
+  </section>
+  <div class="panel">${TOPICS?`<h2>Topic</h2>
+    <div class="seg" role="group" aria-label="Topic">
+      ${TOPICS.map(t=>`<button type="button" data-act="topic" data-t="${t[0]}" aria-pressed="${S.topic===t[0]}">${t[1]}<small>${t[2]}</small></button>`).join("")}
+    </div>`:""}
+    <h2 ${TOPICS?'style="margin-top:18px"':""}>Shift length</h2>
+    <div class="seg" role="group" aria-label="Shift length">
+      ${opts.map(o=>`<button type="button" data-act="len" data-n="${o[0]}" aria-pressed="${effLen(S.len)===o[2]}">${o[1]} · ${o[2]} tickets<small>about ${Math.max(5,Math.round(o[2]*1.7/5)*5)} min</small></button>`).join("")}
+    </div>
+    <div class="row">
+      <button type="button" class="btn" data-act="start" id="startBtn">Start shift</button>
+      <button type="button" class="btn ghost" data-act="guide">Open ${CFG.guide}</button>
+      ${BEST?`<span class="best">Best: ${BEST.score} pts · ${esc(BEST.rank)}</span>`:""}
+    </div>
+  </div>
+  <div class="panel"><h2>How scoring works</h2>
+    <ul class="rules">
+      <li><b>+100</b>for the right diagnosis</li>
+      <li><b>+100</b>for the right response</li>
+      <li><b>+10 each</b>streak bonus, up to +50</li>
+      <li><b>−40</b>for using a hint</li>
+    </ul>
+    <p class="note">Tip: press 1 to 4 to answer. The ${CFG.guide} is open now and closed during a shift.</p>
+  </div>`;
+}
+
+function playView(){
+  const L=S.log[S.i], T=BY_ID[L.id], n=S.deck.length;
+  const segs=S.log.map((_,i)=>`<i class="${i<S.i?"done":i===S.i?"now":""}"></i>`).join("");
+  const tNo=4100+T.n*13+7;
+  let h=`
+  <div class="bar">
+    <div class="segs" aria-hidden="true">${segs}</div>
+    <div class="stats"><span>Ticket <b>${S.i+1}</b>/${n}</span><span>Score <b>${S.score}</b></span><span>Streak <b>${S.streak}</b></span></div>
+  </div>
+  <article class="ticket p-${T.pri}" id="top" tabindex="-1">
+    <header class="tk-head">
+      <span class="tk-id">#${tNo}</span><span class="pri ${T.pri}">${T.pri}</span>
+      <span class="tk-meta">${esc(T.who)} · ${esc(T.dept)} · ${esc(T.dev)}</span>
+    </header>
+    <div class="tk-body">
+      <blockquote class="says" data-l="${esc(CFG.says)}">“${esc(T.says.replace(/^“|”$/g,""))}”</blockquote>
+      <div class="desk"><h3>${esc(CFG.desk)}</h3><ul>${T.seen.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div>
+    </div>
+  </article>`;
+
+  /* stage 1 */
+  const done1=L.tp!==null;
+  h+=`<section class="stage" aria-labelledby="s1"><h2 id="s1"><span class="step">1</span>${esc(CFG.q1)}</h2>
+  <div class="opts ${done1?"locked":""}" role="group" aria-label="Options">`;
+  L.to.forEach((k,i)=>{
+    let st="";
+    if(done1){ if(k===T.t) st=(L.tp===k)?"right":"reveal"; else if(k===L.tp) st="wrong"; }
+    h+=`<button type="button" class="opt type ${st}" data-act="type" data-k="${k}" ${done1?"disabled":""}><span class="k">${LET[i]}</span><span>${esc(TYPES[k].name)}</span></button>`;
+  });
+  h+=`</div>`;
+  if(!done1){
+    h+=`<div class="hintrow"><button type="button" class="btn ghost small" data-act="hint" ${L.hint?"disabled":""}>${L.hint?"Hint used":"Show a hint (−40)"}</button>${L.hint?`<span class="hint" id="hint" tabindex="-1">${esc(T.hint)}</span>`:""}</div>`;
+  } else {
+    const ok=L.tp===T.t, fresh=FX.fresh==="type"?" fresh":"";
+    h+=`<div class="fb ${ok?"ok":"no"}" id="fbT" tabindex="-1" role="status">
+      <span class="stamp${fresh}">${ok?"Confirmed":"Misdiagnosed"}</span>
+      <div>${ok
+        ?`<p><b>${esc(TYPES[T.t].name)}.</b> ${esc(T.whyT)}</p><p class="pts">+${L.ptsT}${L.bonT?` +${L.bonT} streak`:""}</p>`
+        :`<p>You picked <b>${esc(TYPES[L.tp].name)}</b>: ${esc(TYPES[L.tp].how)}</p><p>This ticket was <b>${esc(TYPES[T.t].name)}</b>. ${esc(T.whyT)}</p>`}</div>
+    </div>`;
+  }
+  h+=`</section>`;
+
+  /* stage 2 */
+  if(done1){
+    const done2=L.rp!==null;
+    h+=`<section class="stage" aria-labelledby="s2"><h2 id="s2"><span class="step">2</span>${esc(T.q)}</h2>
+    <div class="opts one ${done2?"locked":""}" role="group" aria-label="Responses">`;
+    L.ro.forEach((ri,i)=>{
+      let st="";
+      if(done2){ if(ri===0) st=(L.rp===0)?"right":"reveal"; else if(ri===L.rp) st="wrong"; }
+      h+=`<button type="button" class="opt ${st}" data-act="resp" data-r="${ri}" ${done2?"disabled":""}><span class="k">${LET[i]}</span><span>${esc(T.r[ri].t)}</span></button>`;
+    });
+    h+=`</div>`;
+    if(done2){
+      const ok=L.rp===0, fresh=FX.fresh==="resp"?" fresh":"";
+      h+=`<div class="fb ${ok?"ok":"no"}" id="fbR" tabindex="-1" role="status">
+        <span class="stamp${fresh}">${ok?"Resolved":"Wrong call"}</span>
+        <div>${ok
+          ?`<p>${esc(T.r[0].w)}</p><p class="pts">+${L.ptsR}${L.bonR?` +${L.bonR} streak`:""}</p>`
+          :`<p><b>Why not:</b> ${esc(T.r[L.rp].w)}</p><p><b>Better:</b> ${esc(T.r[0].t)}. ${esc(T.r[0].w)}</p>`}</div>
+      </div>
+      <div class="nextrow"><button type="button" class="btn" data-act="next" id="nextBtn">${S.i+1>=n?"Finish shift":"Next ticket"}</button></div>`;
+    }
+    h+=`</section>`;
+  }
+  return h;
+}
+
+function endView(){
+  const st=stats();
+  const rows=TYPE_ORDER.filter(k=>st.per[k]).map(k=>{
+    const p=st.per[k], miss=p.d<p.seen||p.r<p.seen;
+    return `<tr><td>${esc(TYPES[k].name)}</td><td class="num">${p.d}/${p.seen}</td><td class="num">${p.r}/${p.seen}</td><td><span class="tag ${miss?"rev":"sol"}">${miss?"Review":"Solid"}</span></td></tr>`;
+  }).join("");
+  const txt=shareText();
+  return `
+  <section class="hero" id="top" tabindex="-1">
+    <div class="eyebrow">Shift complete</div>
+    <div class="rank">${esc(st.rank.name)}</div>
+    <p class="lede">${esc(st.rank.blurb)}</p>
+  </section>
+  <div class="big">
+    <div><b>${S.score}</b><span>Score${BEST&&BEST.score===S.score?" (new best)":""}</span></div>
+    <div><b>${st.dOK}/${st.n}</b><span>Diagnoses</span></div>
+    <div><b>${st.rOK}/${st.n}</b><span>Responses</span></div>
+    <div><b>${S.bestStreak}</b><span>Best streak</span></div>
+  </div>
+  <div class="panel"><h2>${esc(CFG.byLabel)}</h2>
+    <div class="tablewrap"><table><thead><tr><th>Type</th><th>Diagnosed</th><th>Responded</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  </div>
+  <div class="panel"><h2>Your results</h2>
+    <textarea id="share" rows="8" readonly aria-label="Results text">${esc(txt)}</textarea>
+    <div class="row"><button type="button" class="btn small" data-act="copy">Copy results</button><span class="note" id="copymsg" role="status"></span></div>
+    <p class="note">Paste this into the course site if your instructor asks for it.</p>
+  </div>
+  <div class="row">
+    <button type="button" class="btn" data-act="start">Play another shift</button>
+    <button type="button" class="btn ghost" data-act="guide">Open ${CFG.guide}</button>
+    <button type="button" class="btn ghost" data-act="home">Change shift length</button>
+  </div>`;
+}
+
+function guideView(){
+  const sec=GROUPS.map(g=>`<h3 class="gh">${g[1]}</h3><div class="guide">${TYPE_ORDER.filter(k=>TYPES[k].cat===g[0]).map(k=>`<div class="gcard"><h3>${esc(TYPES[k].name)}</h3><p>${esc(TYPES[k].how)}</p><div class="tell"><b>${esc(CFG.tell)}:</b> ${esc(TYPES[k].tell)}</div></div>`).join("")}</div>`).join("");
+  return `<div class="sheet" id="sheet"><div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="gt">
+    <div class="sheet-top"><h2 id="gt">${esc(CFG.guideTitle)}</h2><button type="button" class="btn small" data-act="guideclose" id="gclose">Close</button></div>
+    ${sec}
+  </div></div>`;
+}
+
+/* ---------- Render + events ---------- */
+function render(){
+  const body = S.screen==="start"?startView(): S.screen==="play"?playView(): endView();
+  $app.innerHTML = body + (S.guide?guideView():"");
+  document.body.classList.toggle("lock", !!S.guide);
+  const f=FX.focus; FX.focus=null; FX.fresh=null;
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const go=(el,opts)=>{ if(!el) return; try{ el.focus({preventScroll:true}); }catch(e){} el.scrollIntoView({block:opts||"nearest",behavior:reduce?"auto":"smooth"}); };
+  if(S.guide){ document.getElementById("gclose")?.focus(); return; }
+  if(f==="top"){ window.scrollTo(0,0); document.getElementById("top")?.focus({preventScroll:true}); }
+  else if(f==="fbT") go(document.getElementById("fbT"),"center");
+  else if(f==="fbR") go(document.getElementById("fbR"),"center");
+  else if(f==="hint") go(document.getElementById("hint"));
+}
+
+$app.addEventListener("click", e=>{
+  const b=e.target.closest("[data-act]"); if(!b||b.disabled) return;
+  const a=b.dataset.act;
+  if(a==="len"){ S.len=+b.dataset.n; render(); document.querySelector('[data-act="len"][aria-pressed="true"]')?.focus(); }
+  else if(a==="topic"){ S.topic=b.dataset.t; render(); document.querySelector('[data-act="topic"][aria-pressed="true"]')?.focus(); }
+  else if(a==="start") startShift();
+  else if(a==="type") pickType(b.dataset.k);
+  else if(a==="resp") pickResp(+b.dataset.r);
+  else if(a==="hint") useHint();
+  else if(a==="next") next();
+  else if(a==="home"){ S.screen="start"; FX.focus="top"; render(); }
+  else if(a==="guide"){ S.guide=true; S.guideFrom=b; render(); }
+  else if(a==="guideclose"){ closeGuide(); }
+  else if(a==="copy"){
+    const ta=document.getElementById("share"), msg=document.getElementById("copymsg");
+    const fallback=()=>{ ta.focus(); ta.select(); msg.textContent="Press Ctrl+C (or Cmd+C) to copy."; };
+    try{ navigator.clipboard.writeText(ta.value).then(()=>{msg.textContent="Copied.";},fallback); }catch(err){ fallback(); }
+  }
+});
+function closeGuide(){
+  S.guide=false; delete S.guideFrom; render();
+  const t=S.screen==="start"?document.getElementById("startBtn"):document.querySelector('[data-act="guide"]');
+  t?.focus({preventScroll:true});
+}
+document.addEventListener("keydown", e=>{
+  if(e.key==="Escape" && S.guide){ closeGuide(); return; }
+  if(S.screen!=="play"||S.guide||e.ctrlKey||e.metaKey||e.altKey) return;
+  const m={"1":0,"2":1,"3":2,"4":3,a:0,b:1,c:2,d:3}[e.key.toLowerCase()];
+  if(m===undefined) return;
+  const group=document.querySelector(".opts:not(.locked)"); if(!group) return;
+  group.querySelectorAll(".opt")[m]?.click();
+});
+
+/* Keep the player's place across republishes. */
+window.claude?.hot?.snapshot(()=>({screen:S.screen,len:S.len,topic:S.topic,deck:S.deck,i:S.i,score:S.score,streak:S.streak,bestStreak:S.bestStreak,log:S.log}));
+const boot=(data)=>{ if(data&&data.screen&&data.log){ Object.assign(S,data); S.guide=false; } render(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

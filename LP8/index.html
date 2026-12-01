@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mobile Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: a help-desk ticket queue. Paper-blue page, white tickets, a dark console block for what the tech sees,
+   and rubber-stamp verdicts as the one bold moment. Layout: single centered column, one ticket at a time. */
+:root{
+  --ink:#16204d; --muted:#525d7d; --paper:#eef1f8; --card:#ffffff; --line:#cdd5e6;
+  --accent:#0f6674; --accent-bg:#dff1f3; --navy:#1e2761;
+  --good:#14653a; --good-bg:#e0f5e7; --bad:#a32020; --bad-bg:#fde6e6; --warn:#a24a08; --warn-bg:#fdf0d2;
+  --console:#121a40; --console-ink:#d9e3ff; --console-dim:#8fa0d6;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ink:#e9edfa; --muted:#a6b0d2; --paper:#0e1530; --card:#172046; --line:#2b3768;
+    --accent:#63c6d6; --accent-bg:#133a49; --navy:#a9b8ff;
+    --good:#74d89a; --good-bg:#14372a; --bad:#ff9a9a; --bad-bg:#3d1b24; --warn:#f2ad63; --warn-bg:#3b2d14;
+    --console:#0a1030; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ink:#e9edfa; --muted:#a6b0d2; --paper:#0e1530; --card:#172046; --line:#2b3768;
+  --accent:#63c6d6; --accent-bg:#133a49; --navy:#a9b8ff;
+  --good:#74d89a; --good-bg:#14372a; --bad:#ff9a9a; --bad-bg:#3d1b24; --warn:#f2ad63; --warn-bg:#3b2d14;
+  --console:#0a1030; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5}
+body.lock{overflow:hidden}
+#app{max-width:880px;margin:0 auto;padding:20px 16px 56px}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;line-height:1.1}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono)}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* buttons */
+.btn{border:2px solid var(--navy);background:var(--navy);color:#fff;border-radius:10px;padding:12px 20px;font-weight:600;font-size:16px}
+:root[data-theme="dark"] .btn{color:#0e1530}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn{color:#0e1530}}
+.btn:hover{filter:brightness(1.1)}
+.btn.ghost{background:transparent;color:var(--navy)}
+.btn.small{padding:8px 14px;font-size:14px}
+
+/* start */
+.hero{padding:28px 0 8px}
+.hero h1{font-size:clamp(40px,9vw,72px);font-weight:700;text-transform:uppercase;letter-spacing:-.01em;margin:10px 0 14px}
+.hero h1 span{color:var(--accent)}
+.lede{max-width:60ch;font-size:18px;color:var(--ink)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:18px}
+.panel h2{font-size:20px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.02em}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{border:2px solid var(--line);background:transparent;border-radius:10px;padding:10px 16px;font-weight:600;min-width:120px;text-align:left}
+.seg button small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.rules li{border-left:4px solid var(--accent);padding:2px 0 2px 12px;font-size:15px}
+.rules b{font-family:var(--f-mono);display:block;font-size:20px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.best{color:var(--muted);font-size:14px;font-family:var(--f-mono)}
+
+/* play */
+.bar{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.stats{display:flex;gap:18px;font-family:var(--f-mono);font-size:14px}
+.stats b{font-size:18px}
+.segs{display:flex;gap:4px;flex:1 1 200px;min-width:160px}
+.segs i{height:8px;flex:1;border-radius:4px;background:var(--line)}
+.segs i.done{background:var(--accent)}
+.segs i.now{background:var(--navy)}
+
+.ticket{background:var(--card);border:1px solid var(--line);border-left:8px solid var(--accent);border-radius:12px;overflow:hidden}
+.ticket.p-urgent{border-left-color:var(--bad)} .ticket.p-high{border-left-color:var(--warn)}
+.tk-head{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:12px 18px;border-bottom:2px dashed var(--line);font-family:var(--f-mono);font-size:13px}
+.tk-id{font-weight:700;font-size:15px}
+.pri{padding:1px 8px;border-radius:4px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:12px;background:var(--accent-bg);color:var(--accent)}
+.pri.urgent{background:var(--bad-bg);color:var(--bad)} .pri.high{background:var(--warn-bg);color:var(--warn)}
+.tk-meta{color:var(--muted)}
+.tk-body{padding:16px 18px 18px}
+.says{margin:0 0 14px;font-size:18px;font-weight:500}
+.says::before{content:attr(data-l);display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.desk{background:var(--console);color:var(--console-ink);border-radius:10px;padding:12px 16px}
+.desk h3{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--console-dim);font-weight:500;margin-bottom:8px}
+.desk ul{margin:0;padding:0;list-style:none;font-family:var(--f-mono);font-size:14px;display:grid;gap:5px}
+.desk li{padding-left:18px;position:relative}
+.desk li::before{content:">";position:absolute;left:0;color:var(--console-dim)}
+
+.stage{margin-top:16px}
+.stage h2{font-size:22px;display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.step{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--navy);color:var(--paper);font-family:var(--f-mono);font-size:15px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opts.one{grid-template-columns:1fr}
+@media (max-width:640px){.opts{grid-template-columns:1fr}}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:12px 14px;min-height:56px;width:100%}
+.opt .k{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;background:var(--paper);border:1px solid var(--line);font-family:var(--f-mono);font-size:13px;font-weight:700}
+.opts:not(.locked) .opt:hover{border-color:var(--accent)}
+.opt.type{font-weight:600;font-size:18px;align-items:center}
+.locked .opt{cursor:default}
+.opt.right{border-color:var(--good);background:var(--good-bg)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.opt.reveal{border-color:var(--good);border-style:dashed}
+.hintrow{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.hint{font-size:15px;background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:6px 12px}
+
+.fb{margin-top:12px;border-radius:10px;padding:14px 16px;display:flex;gap:16px;align-items:flex-start;background:var(--card);border:1px solid var(--line)}
+.fb.ok{background:var(--good-bg);border-color:var(--good)} .fb.no{background:var(--bad-bg);border-color:var(--bad)}
+.fb p{margin:0 0 6px} .fb p:last-child{margin:0}
+.fb .pts{font-family:var(--f-mono);font-weight:700}
+.stamp{flex:none;display:inline-block;border:3px solid currentColor;border-radius:6px;padding:4px 10px;font-family:var(--f-mono);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:13px;transform:rotate(-5deg);max-width:130px;text-align:center;line-height:1.2}
+.ok .stamp{color:var(--good)} .no .stamp{color:var(--bad)}
+.stamp.fresh{animation:slam .3s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes slam{from{transform:rotate(-5deg) scale(1.9);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.stamp.fresh{animation:none}}
+@media (max-width:520px){.fb{flex-direction:column}}
+.nextrow{display:flex;justify-content:flex-end;margin-top:16px}
+
+/* end */
+.rank{font-family:var(--f-display);font-size:clamp(34px,8vw,56px);text-transform:uppercase;font-weight:700;margin:6px 0 4px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
+.big div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.big b{display:block;font-family:var(--f-mono);font-size:26px}
+.big span{color:var(--muted);font-size:14px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+td.num{font-family:var(--f-mono)}
+.tag{font-family:var(--f-mono);font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.06em}
+.tag.rev{background:var(--warn-bg);color:var(--warn)} .tag.sol{background:var(--good-bg);color:var(--good)}
+textarea{width:100%;font-family:var(--f-mono);font-size:13px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical}
+.note{color:var(--muted);font-size:14px;margin:6px 0 0}
+
+/* field guide */
+.sheet{position:fixed;inset:0;background:rgba(8,12,32,.68);overflow:auto;padding:16px;z-index:10}
+.sheet-in{max-width:980px;margin:0 auto;background:var(--paper);border-radius:14px;padding:20px;border:1px solid var(--line)}
+.sheet-top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
+.sheet-top h2{font-size:30px;text-transform:uppercase}
+.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.gh{font-size:20px;text-transform:uppercase;letter-spacing:.04em;margin:18px 0 10px;color:var(--accent)}
+.gcard{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:10px;padding:12px 14px}
+.gcard h3{font-size:20px;margin-bottom:6px}
+.gcard p{margin:0 0 8px;font-size:15px}
+.gcard .tell{font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.gcard .tell b{color:var(--accent)}
+</style>
+</head>
+<body><a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:50;font:600 13px/1 system-ui,sans-serif;padding:8px 12px;border-radius:8px;background:#fff;color:#111;border:1px solid #888;text-decoration:none">← All games</a>
+<div id="app"></div>
+<script>
+"use strict";
+/* ---------- Content ---------- */
+const CFG = {"slug": "lp8", "title": "Mobile Desk", "eyebrow": "PC Support · Learning Plan 8 · Mobile Devices and Laptops", "h1": ["Mobile", "Device", "Desk"], "lede": "Phones, tablets and laptops are coming in with problems. Read the report, check what you find, name the issue, then choose the right response. Every wrong call comes with an explanation.", "q1": "What is going on?", "desk": "What you find", "says": "Reported", "types": {"lost": {"name": "Lost or stolen device", "how": "A device holding company data is missing. MDM can locate, lock and remotely wipe it, and with BYOD it can wipe only the work profile.", "tell": "A missing phone or tablet that holds email or company data.", "cat": "m"}, "rogue": {"name": "Malicious or unwanted app", "how": "An app installed from outside the official store, or an over-permissioned one, can drain the battery, show pop-ups and steal data.", "tell": "Battery drain, heat, pop-ups and data spikes after an install.", "cat": "m"}, "bt": {"name": "Bluetooth problem", "how": "Pairing fails or connections lag because of old pairings, low battery, distance, obstacles or interference.", "tell": "A paired device that won’t connect, or lag and dropouts.", "cat": "m"}, "hotspot": {"name": "Tethering or hotspot problem", "how": "A device connects to a phone’s hotspot but gets no internet because data is off, the hotspot isn’t enabled, or the plan blocks tethering.", "tell": "Connected to the phone’s Wi-Fi but nothing loads.", "cat": "m"}, "battery": {"name": "Swollen battery", "how": "A lithium-ion battery that swells is a fire and chemical hazard. Stop using it and replace it safely.", "tell": "A lifted trackpad or case, or a bulging back panel.", "cat": "h"}, "display": {"name": "Display problem", "how": "A cracked panel, loose cable or failing screen causes flicker, dead spots or damage while the rest still works.", "tell": "Flicker or damage on the built-in screen, while an external monitor looks fine.", "cat": "h"}, "overheat": {"name": "Overheating", "how": "Clogged vents, dust, a failing fan or soft surfaces restrict airflow and cause heat and thermal shutdowns.", "tell": "Loud fans, high temperatures and unexpected shutdowns.", "cat": "h"}}, "order": ["lost", "rogue", "bt", "hotspot", "battery", "display", "overheat"], "groups": [["m", "Mobile devices"], ["h", "Hardware"]], "tickets": [{"id": "bat1", "t": "battery", "who": "Sam Nguyen", "dept": "Sales", "dev": "Dell laptop", "pri": "urgent", "says": "My laptop trackpad has started to bulge and the case doesn’t close flat anymore.", "seen": ["The trackpad and bottom case are lifted", "A four-year-old lithium-ion laptop", "The swelling has grown over a month", "The laptop is warm even when off"], "opts": ["battery", "overheat", "display", "lost"], "hint": "Which lithium-ion part can swell?", "whyT": "A bulging case and trackpad on an older laptop is a swollen lithium-ion battery. It is a fire and chemical risk.", "q": "What do you do?", "r": [{"t": "Power it down and unplug it, stop using it, replace the battery with the correct part and recycle the old one", "w": "Swollen batteries can ignite. Remove them from service and recycle them properly."}, {"t": "Press the trackpad flat and keep using it", "w": "That risks puncturing or igniting the battery."}, {"t": "Charge it overnight to reset it", "w": "Charging a swollen battery increases the fire risk."}, {"t": "Puncture the battery to release pressure", "w": "Puncturing a lithium-ion battery can cause a fire."}]}, {"id": "bt1", "t": "bt", "who": "Jordan Ellis", "dept": "Delivery", "dev": "Phone and headset", "pri": "normal", "says": "My Bluetooth headset worked yesterday. Now my phone says it’s paired but there’s no sound.", "seen": ["The headset shows paired but not connected", "Headset battery is at 60%", "The phone connected to the car earlier", "Other devices see the headset fine"], "opts": ["bt", "hotspot", "rogue", "battery"], "hint": "The device is known but won’t connect. What does that suggest?", "whyT": "A previously paired device that won’t connect is a Bluetooth pairing problem. Re-pairing usually fixes it.", "q": "What is your first step?", "r": [{"t": "Toggle Bluetooth, forget the headset on the phone, then pair it again in pairing mode", "w": "Clearing the stale pairing and starting fresh fixes most cases."}, {"t": "Factory reset the phone", "w": "That is far more than needed."}, {"t": "Replace the headset battery", "w": "It is at 60%, so power isn’t the problem."}, {"t": "Connect it to Wi-Fi", "w": "Bluetooth doesn’t use Wi-Fi."}]}, {"id": "lst1", "t": "lost", "who": "Marcus Webb", "dept": "Sales", "dev": "Company phone", "pri": "urgent", "says": "I left my company phone in a taxi. It has my email and customer data on it.", "seen": ["The phone is enrolled in MDM", "Screen lock is a 6-digit PIN", "Last check-in was across town 20 minutes ago", "Email and files are on the phone"], "opts": ["lost", "rogue", "bt", "hotspot"], "hint": "What does MDM let an administrator do remotely?", "whyT": "A lost phone holding company data is a lost-device incident, and MDM can locate, lock or wipe it remotely.", "q": "What do you do first?", "r": [{"t": "Use MDM to locate and remote-lock it, and wipe it if it isn’t recovered quickly", "w": "Lock and locate now, then wipe if recovery fails."}, {"t": "Wait to see if the taxi company calls", "w": "Waiting leaves company data exposed."}, {"t": "Change only the email password", "w": "That doesn’t protect other data stored on the phone."}, {"t": "Turn off the user’s office Wi-Fi", "w": "That does nothing to the phone itself."}]}, {"id": "rog1", "t": "rogue", "who": "Nina Alvarez", "dept": "Marketing", "dev": "Android phone", "pri": "high", "says": "My phone battery dies by lunch, it’s hot, and I get pop-ups even on the home screen. It started after I installed a wallpaper app from a website.", "seen": ["The app was installed from outside the official store", "Settings show it using 40% of the battery and lots of data", "Pop-ups and overlays appear constantly", "Installing unknown apps is allowed in settings"], "opts": ["rogue", "battery", "hotspot", "bt"], "hint": "What changed right before the symptoms began?", "whyT": "Battery drain, heat and pop-ups after installing an app from outside the store point to a rogue or malicious app.", "q": "What do you do?", "r": [{"t": "Uninstall the app, run a mobile security scan, turn off unknown sources and update the OS", "w": "Remove it, check for more, and close the door that let it in."}, {"t": "Charge the phone more often", "w": "That treats the symptom, not the cause."}, {"t": "Replace the battery", "w": "The battery is being drained by the app."}, {"t": "Turn off Bluetooth", "w": "Bluetooth isn’t involved."}]}, {"id": "dsp1", "t": "display", "who": "Tara Brooks", "dept": "Field tech", "dev": "Company tablet", "pri": "normal", "says": "I dropped my tablet and the screen cracked, but it still turns on and works mostly.", "seen": ["Cracked glass across one corner", "Touch works except in one spot", "The tablet is under warranty with an approved repair vendor", "It holds company data"], "opts": ["display", "battery", "overheat", "lost"], "hint": "What part of the tablet took the impact?", "whyT": "Physical screen damage is a display problem. Protect the data and send it for approved repair.", "q": "What do you do?", "r": [{"t": "Back up the data, then have the screen replaced through the approved repair channel", "w": "Protect the data first, and use the approved channel to keep the warranty."}, {"t": "Keep using it with tape over the crack", "w": "Cracked glass is a cut hazard and will worsen."}, {"t": "Pry the screen off yourself without checking the warranty", "w": "That can void the warranty and damage the device."}, {"t": "Wipe the tablet right away", "w": "Wiping loses the data that you should back up first."}]}, {"id": "hot1", "t": "overheat", "who": "Ravi Menon", "dept": "Engineering", "dev": "Laptop", "pri": "normal", "says": "My laptop is loud, hot and shuts itself off when I run video calls.", "seen": ["The fan runs at full speed", "The vents are clogged with dust", "CPU temperature hits 95 °C", "The laptop sometimes sits on a pillow"], "opts": ["overheat", "battery", "display", "rogue"], "hint": "What do the vents and the pillow have in common?", "whyT": "Clogged vents and a soft surface restrict airflow, causing heat and thermal shutdowns.", "q": "What do you do?", "r": [{"t": "Power it down, clean the vents and fan, check the thermal paste, and use it on a hard surface", "w": "Restore airflow and heat transfer, then stop blocking the vents."}, {"t": "Put it on a pillow with a fan blowing", "w": "Soft surfaces trap heat."}, {"t": "Remove the fan", "w": "Without a fan, it will overheat faster."}, {"t": "Disable the temperature warning", "w": "That hides the problem and risks damage."}]}, {"id": "hs1", "t": "hotspot", "who": "Hannah Cole", "dept": "Sales", "dev": "Laptop and phone", "pri": "normal", "says": "I’m tethering my laptop to my phone’s hotspot. The laptop connects to the Wi-Fi but there’s no internet.", "seen": ["The laptop is connected to the phone’s hotspot network", "The phone’s mobile data is off", "The plan includes a hotspot allowance", "Another device connects but doesn’t load pages either"], "opts": ["hotspot", "bt", "battery", "lost"], "hint": "Where does the laptop’s internet actually come from?", "whyT": "The laptop is connected to the phone, but the phone has no data service to share. That is a tethering or hotspot problem.", "q": "What do you check?", "r": [{"t": "That mobile data is on, the hotspot is enabled, and the plan allows tethering", "w": "The hotspot shares the phone’s data, so the phone needs data and permission."}, {"t": "The laptop’s fan", "w": "The fan has nothing to do with it."}, {"t": "The phone’s Bluetooth pairing list", "w": "Hotspot uses Wi-Fi, not Bluetooth pairing."}, {"t": "The laptop’s battery health", "w": "Battery health doesn’t affect connectivity."}]}, {"id": "lst2", "t": "lost", "who": "Dev Patel", "dept": "IT", "dev": "Personal phone (BYOD)", "pri": "high", "says": "My personal phone with the work email app was stolen. I don’t want the company wiping my family photos.", "seen": ["BYOD device enrolled with a work profile", "Personal photos and work email are both on it", "MDM supports remote lock and selective wipe", "The phone is currently offline"], "opts": ["lost", "rogue", "bt", "hotspot"], "hint": "What can MDM remove without touching personal data?", "whyT": "A stolen BYOD device is a lost-device incident. With BYOD, the MDM can remove only the work data.", "q": "What do you do?", "r": [{"t": "Remotely lock it and run a selective (enterprise) wipe of the work profile only", "w": "This protects company data and leaves personal data alone."}, {"t": "Do a full factory wipe", "w": "That destroys the personal photos the user wants kept."}, {"t": "Do nothing since it’s a personal phone", "w": "Work data is still on it."}, {"t": "Change only the email password", "w": "That leaves other work data on the phone."}]}, {"id": "bt2", "t": "bt", "who": "Karen Doyle", "dept": "Purchasing", "dev": "Wireless mouse", "pri": "normal", "says": "My Bluetooth mouse lags and jumps, especially when I’m on a call.", "seen": ["The mouse is paired and connected", "Its battery shows 8%", "Many Bluetooth and 2.4 GHz devices are on the desk", "The laptop is 6 meters away behind a metal cabinet"], "opts": ["bt", "hotspot", "display", "rogue"], "hint": "Think about battery, distance and interference.", "whyT": "Lag from a paired device with a low battery, distance, obstructions and interference is a Bluetooth problem.", "q": "What do you try?", "r": [{"t": "Replace the mouse battery, move closer without obstructions, and reduce nearby interference", "w": "These are the common causes of lag."}, {"t": "Factory reset the laptop", "w": "That is far more than needed."}, {"t": "Reinstall Windows", "w": "The cause is physical and radio-related."}, {"t": "Pair a second mouse", "w": "That adds another device competing for the same airspace."}]}, {"id": "dsp2", "t": "display", "who": "Elena Ortiz", "dept": "HR", "dev": "Laptop", "pri": "normal", "says": "My laptop screen flickers and dims, but when I plug in an external monitor it looks perfect.", "seen": ["The built-in screen flickers", "The external monitor is steady", "The flicker changes when the lid moves", "Graphics drivers are up to date"], "opts": ["display", "overheat", "battery", "rogue"], "hint": "If an external monitor looks perfect, what does that rule out?", "whyT": "A steady external monitor rules out the GPU and drivers. The internal display or its cable is failing.", "q": "What do you do?", "r": [{"t": "Reseat or replace the display cable, and replace the panel if needed", "w": "The lid-movement clue points to the cable or panel."}, {"t": "Reinstall Windows", "w": "The external monitor proves the software and GPU work."}, {"t": "Replace the RAM", "w": "RAM doesn’t cause screen flicker when an external monitor is fine."}, {"t": "Replace the keyboard", "w": "The keyboard isn’t part of the display path."}]}], "tell": "Tell-tale signs", "ranks": [{"min": 0.9, "name": "Senior Technician", "blurb": "Sharp diagnosis and the right call nearly every time. Ready for this part of the exam."}, {"min": 0.75, "name": "Tier 2 Technician", "blurb": "Solid work. Check the topics below that cost you points and play another shift."}, {"min": 0.55, "name": "Tier 1 Technician", "blurb": "You have the basics. Open the cheat sheet and focus on the giveaways, then try again."}, {"min": 0, "name": "Help Desk Intern", "blurb": "Everyone starts here. Read the cheat sheet, then take another shift."}], "guide": "cheat sheet", "guideTitle": "Cheat sheet", "byLabel": "By topic"};
+const TYPES = CFG.types, TICKETS = CFG.tickets, TYPE_ORDER = CFG.order, GROUPS = CFG.groups;
+Object.values(TYPES).forEach(t=>{ t.cat=t.cat||GROUPS[0][0]; });
+const BY_ID = Object.fromEntries(TICKETS.map((t,i)=>[t.id,Object.assign({n:i},t)]));
+
+const RANKS = CFG.ranks;
+
+/* ---------- State ---------- */
+let S = {screen:"start", len:12, topic:"all", deck:[], i:0, score:0, streak:0, bestStreak:0, log:[], guide:false};
+let FX = {fresh:null, focus:null};   // transient, never saved
+let BEST = null;
+try{ BEST = JSON.parse(localStorage.getItem("tg-best-"+CFG.slug)||"null"); }catch(e){ BEST = null; }
+
+const $app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; };
+const LET = ["A","B","C","D"];
+
+const TOPICS = CFG.topics||null;
+function pool(){ const t=TOPICS&&TOPICS.find(x=>x[0]===S.topic); return TICKETS.filter(k=>!t||!t[3]||t[3].includes(TYPES[k.t].cat)); }
+function effLen(n){ const c=pool().length; return n===0?c:Math.min(n,c); }
+function startShift(){
+  const ids = shuffle(pool().map(t=>t.id)).slice(0,effLen(S.len));
+  S.deck = ids; S.i=0; S.score=0; S.streak=0; S.bestStreak=0; S.screen="play";
+  S.log = ids.map(id=>({id, to:shuffle(BY_ID[id].opts), ro:shuffle([0,1,2,3]), tp:null, rp:null, hint:false, ptsT:0, bonT:0, ptsR:0, bonR:0}));
+  FX.focus = "top";
+  render();
+}
+function pickType(k){
+  const L=S.log[S.i], T=BY_ID[L.id]; if(L.tp!==null) return;
+  L.tp=k;
+  if(k===T.t){ L.bonT=Math.min(50,S.streak*10); L.ptsT=100; S.score+=100+L.bonT; S.streak++; S.bestStreak=Math.max(S.bestStreak,S.streak); }
+  else S.streak=0;
+  FX.fresh="type"; FX.focus="fbT"; render();
+}
+function pickResp(idx){
+  const L=S.log[S.i]; if(L.tp===null||L.rp!==null) return;
+  L.rp=idx;
+  if(idx===0){ L.bonR=Math.min(50,S.streak*10); L.ptsR=100; S.score+=100+L.bonR; S.streak++; S.bestStreak=Math.max(S.bestStreak,S.streak); }
+  else S.streak=0;
+  FX.fresh="resp"; FX.focus="fbR"; render();
+}
+function useHint(){ const L=S.log[S.i]; if(L.hint||L.tp!==null) return; L.hint=true; S.score=Math.max(0,S.score-40); FX.focus="hint"; render(); }
+function next(){
+  if(S.i+1>=S.deck.length){ finish(); return; }
+  S.i++; FX.focus="top"; render();
+}
+function stats(){
+  const n=S.log.length;
+  const dOK=S.log.filter(l=>l.tp===BY_ID[l.id].t).length;
+  const rOK=S.log.filter(l=>l.rp===0).length;
+  const acc=n?(dOK+rOK)/(2*n):0;
+  const rank=RANKS.find(r=>acc>=r.min);
+  const per={};
+  S.log.forEach(l=>{ const T=BY_ID[l.id]; const p=per[T.t]||(per[T.t]={seen:0,d:0,r:0}); p.seen++; if(l.tp===T.t)p.d++; if(l.rp===0)p.r++; });
+  return {n,dOK,rOK,acc,rank,per};
+}
+function finish(){
+  S.screen="end";
+  const st=stats();
+  if(!BEST || S.score>BEST.score){ BEST={score:S.score,rank:st.rank.name,len:S.log.length}; try{localStorage.setItem("tg-best-"+CFG.slug,JSON.stringify(BEST));}catch(e){} }
+  FX.focus="top"; render();
+}
+function shareText(){
+  const st=stats();
+  const review=TYPE_ORDER.filter(k=>st.per[k]&&(st.per[k].d<st.per[k].seen||st.per[k].r<st.per[k].seen)).map(k=>TYPES[k].name);
+  return CFG.title+"\nRank: "+st.rank.name+"\nScore: "+S.score+"\nDiagnosis: "+st.dOK+"/"+st.n+"\nResponse: "+st.rOK+"/"+st.n+"\nBest streak: "+S.bestStreak+"\nReview: "+(review.length?review.join(", "):"nothing, clean shift");
+}
+
+/* ---------- Views ---------- */
+function startView(){
+  const lens=[[8,"Quick"],[12,"Full shift"],[0,"Overtime"]];
+  const seen=[]; const opts=[];
+  lens.forEach(l=>{ const e=effLen(l[0]); if(seen.includes(e)) return; seen.push(e); opts.push([l[0],l[1],e]); });
+  return `
+  <section class="hero">
+    <div class="eyebrow">${esc(CFG.eyebrow)}</div>
+    <h1>${esc(CFG.h1[0])} <span>${esc(CFG.h1[1])}</span> ${esc(CFG.h1[2])}</h1>
+    <p class="lede">${esc(CFG.lede)}</p>
+  </section>
+  <div class="panel">${TOPICS?`<h2>Topic</h2>
+    <div class="seg" role="group" aria-label="Topic">
+      ${TOPICS.map(t=>`<button type="button" data-act="topic" data-t="${t[0]}" aria-pressed="${S.topic===t[0]}">${t[1]}<small>${t[2]}</small></button>`).join("")}
+    </div>`:""}
+    <h2 ${TOPICS?'style="margin-top:18px"':""}>Shift length</h2>
+    <div class="seg" role="group" aria-label="Shift length">
+      ${opts.map(o=>`<button type="button" data-act="len" data-n="${o[0]}" aria-pressed="${effLen(S.len)===o[2]}">${o[1]} · ${o[2]} tickets<small>about ${Math.max(5,Math.round(o[2]*1.7/5)*5)} min</small></button>`).join("")}
+    </div>
+    <div class="row">
+      <button type="button" class="btn" data-act="start" id="startBtn">Start shift</button>
+      <button type="button" class="btn ghost" data-act="guide">Open ${CFG.guide}</button>
+      ${BEST?`<span class="best">Best: ${BEST.score} pts · ${esc(BEST.rank)}</span>`:""}
+    </div>
+  </div>
+  <div class="panel"><h2>How scoring works</h2>
+    <ul class="rules">
+      <li><b>+100</b>for the right diagnosis</li>
+      <li><b>+100</b>for the right response</li>
+      <li><b>+10 each</b>streak bonus, up to +50</li>
+      <li><b>−40</b>for using a hint</li>
+    </ul>
+    <p class="note">Tip: press 1 to 4 to answer. The ${CFG.guide} is open now and closed during a shift.</p>
+  </div>`;
+}
+
+function playView(){
+  const L=S.log[S.i], T=BY_ID[L.id], n=S.deck.length;
+  const segs=S.log.map((_,i)=>`<i class="${i<S.i?"done":i===S.i?"now":""}"></i>`).join("");
+  const tNo=4100+T.n*13+7;
+  let h=`
+  <div class="bar">
+    <div class="segs" aria-hidden="true">${segs}</div>
+    <div class="stats"><span>Ticket <b>${S.i+1}</b>/${n}</span><span>Score <b>${S.score}</b></span><span>Streak <b>${S.streak}</b></span></div>
+  </div>
+  <article class="ticket p-${T.pri}" id="top" tabindex="-1">
+    <header class="tk-head">
+      <span class="tk-id">#${tNo}</span><span class="pri ${T.pri}">${T.pri}</span>
+      <span class="tk-meta">${esc(T.who)} · ${esc(T.dept)} · ${esc(T.dev)}</span>
+    </header>
+    <div class="tk-body">
+      <blockquote class="says" data-l="${esc(CFG.says)}">“${esc(T.says.replace(/^“|”$/g,""))}”</blockquote>
+      <div class="desk"><h3>${esc(CFG.desk)}</h3><ul>${T.seen.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div>
+    </div>
+  </article>`;
+
+  /* stage 1 */
+  const done1=L.tp!==null;
+  h+=`<section class="stage" aria-labelledby="s1"><h2 id="s1"><span class="step">1</span>${esc(CFG.q1)}</h2>
+  <div class="opts ${done1?"locked":""}" role="group" aria-label="Options">`;
+  L.to.forEach((k,i)=>{
+    let st="";
+    if(done1){ if(k===T.t) st=(L.tp===k)?"right":"reveal"; else if(k===L.tp) st="wrong"; }
+    h+=`<button type="button" class="opt type ${st}" data-act="type" data-k="${k}" ${done1?"disabled":""}><span class="k">${LET[i]}</span><span>${esc(TYPES[k].name)}</span></button>`;
+  });
+  h+=`</div>`;
+  if(!done1){
+    h+=`<div class="hintrow"><button type="button" class="btn ghost small" data-act="hint" ${L.hint?"disabled":""}>${L.hint?"Hint used":"Show a hint (−40)"}</button>${L.hint?`<span class="hint" id="hint" tabindex="-1">${esc(T.hint)}</span>`:""}</div>`;
+  } else {
+    const ok=L.tp===T.t, fresh=FX.fresh==="type"?" fresh":"";
+    h+=`<div class="fb ${ok?"ok":"no"}" id="fbT" tabindex="-1" role="status">
+      <span class="stamp${fresh}">${ok?"Confirmed":"Misdiagnosed"}</span>
+      <div>${ok
+        ?`<p><b>${esc(TYPES[T.t].name)}.</b> ${esc(T.whyT)}</p><p class="pts">+${L.ptsT}${L.bonT?` +${L.bonT} streak`:""}</p>`
+        :`<p>You picked <b>${esc(TYPES[L.tp].name)}</b>: ${esc(TYPES[L.tp].how)}</p><p>This ticket was <b>${esc(TYPES[T.t].name)}</b>. ${esc(T.whyT)}</p>`}</div>
+    </div>`;
+  }
+  h+=`</section>`;
+
+  /* stage 2 */
+  if(done1){
+    const done2=L.rp!==null;
+    h+=`<section class="stage" aria-labelledby="s2"><h2 id="s2"><span class="step">2</span>${esc(T.q)}</h2>
+    <div class="opts one ${done2?"locked":""}" role="group" aria-label="Responses">`;
+    L.ro.forEach((ri,i)=>{
+      let st="";
+      if(done2){ if(ri===0) st=(L.rp===0)?"right":"reveal"; else if(ri===L.rp) st="wrong"; }
+      h+=`<button type="button" class="opt ${st}" data-act="resp" data-r="${ri}" ${done2?"disabled":""}><span class="k">${LET[i]}</span><span>${esc(T.r[ri].t)}</span></button>`;
+    });
+    h+=`</div>`;
+    if(done2){
+      const ok=L.rp===0, fresh=FX.fresh==="resp"?" fresh":"";
+      h+=`<div class="fb ${ok?"ok":"no"}" id="fbR" tabindex="-1" role="status">
+        <span class="stamp${fresh}">${ok?"Resolved":"Wrong call"}</span>
+        <div>${ok
+          ?`<p>${esc(T.r[0].w)}</p><p class="pts">+${L.ptsR}${L.bonR?` +${L.bonR} streak`:""}</p>`
+          :`<p><b>Why not:</b> ${esc(T.r[L.rp].w)}</p><p><b>Better:</b> ${esc(T.r[0].t)}. ${esc(T.r[0].w)}</p>`}</div>
+      </div>
+      <div class="nextrow"><button type="button" class="btn" data-act="next" id="nextBtn">${S.i+1>=n?"Finish shift":"Next ticket"}</button></div>`;
+    }
+    h+=`</section>`;
+  }
+  return h;
+}
+
+function endView(){
+  const st=stats();
+  const rows=TYPE_ORDER.filter(k=>st.per[k]).map(k=>{
+    const p=st.per[k], miss=p.d<p.seen||p.r<p.seen;
+    return `<tr><td>${esc(TYPES[k].name)}</td><td class="num">${p.d}/${p.seen}</td><td class="num">${p.r}/${p.seen}</td><td><span class="tag ${miss?"rev":"sol"}">${miss?"Review":"Solid"}</span></td></tr>`;
+  }).join("");
+  const txt=shareText();
+  return `
+  <section class="hero" id="top" tabindex="-1">
+    <div class="eyebrow">Shift complete</div>
+    <div class="rank">${esc(st.rank.name)}</div>
+    <p class="lede">${esc(st.rank.blurb)}</p>
+  </section>
+  <div class="big">
+    <div><b>${S.score}</b><span>Score${BEST&&BEST.score===S.score?" (new best)":""}</span></div>
+    <div><b>${st.dOK}/${st.n}</b><span>Diagnoses</span></div>
+    <div><b>${st.rOK}/${st.n}</b><span>Responses</span></div>
+    <div><b>${S.bestStreak}</b><span>Best streak</span></div>
+  </div>
+  <div class="panel"><h2>${esc(CFG.byLabel)}</h2>
+    <div class="tablewrap"><table><thead><tr><th>Type</th><th>Diagnosed</th><th>Responded</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  </div>
+  <div class="panel"><h2>Your results</h2>
+    <textarea id="share" rows="8" readonly aria-label="Results text">${esc(txt)}</textarea>
+    <div class="row"><button type="button" class="btn small" data-act="copy">Copy results</button><span class="note" id="copymsg" role="status"></span></div>
+    <p class="note">Paste this into the course site if your instructor asks for it.</p>
+  </div>
+  <div class="row">
+    <button type="button" class="btn" data-act="start">Play another shift</button>
+    <button type="button" class="btn ghost" data-act="guide">Open ${CFG.guide}</button>
+    <button type="button" class="btn ghost" data-act="home">Change shift length</button>
+  </div>`;
+}
+
+function guideView(){
+  const sec=GROUPS.map(g=>`<h3 class="gh">${g[1]}</h3><div class="guide">${TYPE_ORDER.filter(k=>TYPES[k].cat===g[0]).map(k=>`<div class="gcard"><h3>${esc(TYPES[k].name)}</h3><p>${esc(TYPES[k].how)}</p><div class="tell"><b>${esc(CFG.tell)}:</b> ${esc(TYPES[k].tell)}</div></div>`).join("")}</div>`).join("");
+  return `<div class="sheet" id="sheet"><div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="gt">
+    <div class="sheet-top"><h2 id="gt">${esc(CFG.guideTitle)}</h2><button type="button" class="btn small" data-act="guideclose" id="gclose">Close</button></div>
+    ${sec}
+  </div></div>`;
+}
+
+/* ---------- Render + events ---------- */
+function render(){
+  const body = S.screen==="start"?startView(): S.screen==="play"?playView(): endView();
+  $app.innerHTML = body + (S.guide?guideView():"");
+  document.body.classList.toggle("lock", !!S.guide);
+  const f=FX.focus; FX.focus=null; FX.fresh=null;
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const go=(el,opts)=>{ if(!el) return; try{ el.focus({preventScroll:true}); }catch(e){} el.scrollIntoView({block:opts||"nearest",behavior:reduce?"auto":"smooth"}); };
+  if(S.guide){ document.getElementById("gclose")?.focus(); return; }
+  if(f==="top"){ window.scrollTo(0,0); document.getElementById("top")?.focus({preventScroll:true}); }
+  else if(f==="fbT") go(document.getElementById("fbT"),"center");
+  else if(f==="fbR") go(document.getElementById("fbR"),"center");
+  else if(f==="hint") go(document.getElementById("hint"));
+}
+
+$app.addEventListener("click", e=>{
+  const b=e.target.closest("[data-act]"); if(!b||b.disabled) return;
+  const a=b.dataset.act;
+  if(a==="len"){ S.len=+b.dataset.n; render(); document.querySelector('[data-act="len"][aria-pressed="true"]')?.focus(); }
+  else if(a==="topic"){ S.topic=b.dataset.t; render(); document.querySelector('[data-act="topic"][aria-pressed="true"]')?.focus(); }
+  else if(a==="start") startShift();
+  else if(a==="type") pickType(b.dataset.k);
+  else if(a==="resp") pickResp(+b.dataset.r);
+  else if(a==="hint") useHint();
+  else if(a==="next") next();
+  else if(a==="home"){ S.screen="start"; FX.focus="top"; render(); }
+  else if(a==="guide"){ S.guide=true; S.guideFrom=b; render(); }
+  else if(a==="guideclose"){ closeGuide(); }
+  else if(a==="copy"){
+    const ta=document.getElementById("share"), msg=document.getElementById("copymsg");
+    const fallback=()=>{ ta.focus(); ta.select(); msg.textContent="Press Ctrl+C (or Cmd+C) to copy."; };
+    try{ navigator.clipboard.writeText(ta.value).then(()=>{msg.textContent="Copied.";},fallback); }catch(err){ fallback(); }
+  }
+});
+function closeGuide(){
+  S.guide=false; delete S.guideFrom; render();
+  const t=S.screen==="start"?document.getElementById("startBtn"):document.querySelector('[data-act="guide"]');
+  t?.focus({preventScroll:true});
+}
+document.addEventListener("keydown", e=>{
+  if(e.key==="Escape" && S.guide){ closeGuide(); return; }
+  if(S.screen!=="play"||S.guide||e.ctrlKey||e.metaKey||e.altKey) return;
+  const m={"1":0,"2":1,"3":2,"4":3,a:0,b:1,c:2,d:3}[e.key.toLowerCase()];
+  if(m===undefined) return;
+  const group=document.querySelector(".opts:not(.locked)"); if(!group) return;
+  group.querySelectorAll(".opt")[m]?.click();
+});
+
+/* Keep the player's place across republishes. */
+window.claude?.hot?.snapshot(()=>({screen:S.screen,len:S.len,topic:S.topic,deck:S.deck,i:S.i,score:S.score,streak:S.streak,bestStreak:S.bestStreak,log:S.log}));
+const boot=(data)=>{ if(data&&data.screen&&data.log){ Object.assign(S,data); S.guide=false; } render(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>

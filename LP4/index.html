@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Install Order Challenge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: a help-desk ticket queue. Paper-blue page, white tickets, a dark console block for what the tech sees,
+   and rubber-stamp verdicts as the one bold moment. Layout: single centered column, one ticket at a time. */
+:root{
+  --ink:#16204d; --muted:#525d7d; --paper:#eef1f8; --card:#ffffff; --line:#cdd5e6;
+  --accent:#0f6674; --accent-bg:#dff1f3; --navy:#1e2761;
+  --good:#14653a; --good-bg:#e0f5e7; --bad:#a32020; --bad-bg:#fde6e6; --warn:#a24a08; --warn-bg:#fdf0d2;
+  --console:#121a40; --console-ink:#d9e3ff; --console-dim:#8fa0d6;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ink:#e9edfa; --muted:#a6b0d2; --paper:#0e1530; --card:#172046; --line:#2b3768;
+    --accent:#63c6d6; --accent-bg:#133a49; --navy:#a9b8ff;
+    --good:#74d89a; --good-bg:#14372a; --bad:#ff9a9a; --bad-bg:#3d1b24; --warn:#f2ad63; --warn-bg:#3b2d14;
+    --console:#0a1030; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ink:#e9edfa; --muted:#a6b0d2; --paper:#0e1530; --card:#172046; --line:#2b3768;
+  --accent:#63c6d6; --accent-bg:#133a49; --navy:#a9b8ff;
+  --good:#74d89a; --good-bg:#14372a; --bad:#ff9a9a; --bad-bg:#3d1b24; --warn:#f2ad63; --warn-bg:#3b2d14;
+  --console:#0a1030; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5}
+body.lock{overflow:hidden}
+#app{max-width:880px;margin:0 auto;padding:20px 16px 56px}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;line-height:1.1}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono)}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* buttons */
+.btn{border:2px solid var(--navy);background:var(--navy);color:#fff;border-radius:10px;padding:12px 20px;font-weight:600;font-size:16px}
+:root[data-theme="dark"] .btn{color:#0e1530}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn{color:#0e1530}}
+.btn:hover{filter:brightness(1.1)}
+.btn.ghost{background:transparent;color:var(--navy)}
+.btn.small{padding:8px 14px;font-size:14px}
+
+/* start */
+.hero{padding:28px 0 8px}
+.hero h1{font-size:clamp(40px,9vw,72px);font-weight:700;text-transform:uppercase;letter-spacing:-.01em;margin:10px 0 14px}
+.hero h1 span{color:var(--accent)}
+.lede{max-width:60ch;font-size:18px;color:var(--ink)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:18px}
+.panel h2{font-size:20px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.02em}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{border:2px solid var(--line);background:transparent;border-radius:10px;padding:10px 16px;font-weight:600;min-width:120px;text-align:left}
+.seg button small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.rules li{border-left:4px solid var(--accent);padding:2px 0 2px 12px;font-size:15px}
+.rules b{font-family:var(--f-mono);display:block;font-size:20px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.best{color:var(--muted);font-size:14px;font-family:var(--f-mono)}
+
+/* play */
+.bar{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.stats{display:flex;gap:18px;font-family:var(--f-mono);font-size:14px}
+.stats b{font-size:18px}
+.segs{display:flex;gap:4px;flex:1 1 200px;min-width:160px}
+.segs i{height:8px;flex:1;border-radius:4px;background:var(--line)}
+.segs i.done{background:var(--accent)}
+.segs i.now{background:var(--navy)}
+
+.ticket{background:var(--card);border:1px solid var(--line);border-left:8px solid var(--accent);border-radius:12px;overflow:hidden}
+.ticket.p-urgent{border-left-color:var(--bad)} .ticket.p-high{border-left-color:var(--warn)}
+.tk-head{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:12px 18px;border-bottom:2px dashed var(--line);font-family:var(--f-mono);font-size:13px}
+.tk-id{font-weight:700;font-size:15px}
+.pri{padding:1px 8px;border-radius:4px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:12px;background:var(--accent-bg);color:var(--accent)}
+.pri.urgent{background:var(--bad-bg);color:var(--bad)} .pri.high{background:var(--warn-bg);color:var(--warn)}
+.tk-meta{color:var(--muted)}
+.tk-body{padding:16px 18px 18px}
+.says{margin:0 0 14px;font-size:18px;font-weight:500}
+.says::before{content:attr(data-l);display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.desk{background:var(--console);color:var(--console-ink);border-radius:10px;padding:12px 16px}
+.desk h3{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--console-dim);font-weight:500;margin-bottom:8px}
+.desk ul{margin:0;padding:0;list-style:none;font-family:var(--f-mono);font-size:14px;display:grid;gap:5px}
+.desk li{padding-left:18px;position:relative}
+.desk li::before{content:">";position:absolute;left:0;color:var(--console-dim)}
+
+.stage{margin-top:16px}
+.stage h2{font-size:22px;display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.step{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--navy);color:var(--paper);font-family:var(--f-mono);font-size:15px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opts.one{grid-template-columns:1fr}
+@media (max-width:640px){.opts{grid-template-columns:1fr}}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:12px 14px;min-height:56px;width:100%}
+.opt .k{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;background:var(--paper);border:1px solid var(--line);font-family:var(--f-mono);font-size:13px;font-weight:700}
+.opts:not(.locked) .opt:hover{border-color:var(--accent)}
+.opt.type{font-weight:600;font-size:18px;align-items:center}
+.locked .opt{cursor:default}
+.opt.right{border-color:var(--good);background:var(--good-bg)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.opt.reveal{border-color:var(--good);border-style:dashed}
+.hintrow{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.hint{font-size:15px;background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:6px 12px}
+
+.fb{margin-top:12px;border-radius:10px;padding:14px 16px;display:flex;gap:16px;align-items:flex-start;background:var(--card);border:1px solid var(--line)}
+.fb.ok{background:var(--good-bg);border-color:var(--good)} .fb.no{background:var(--bad-bg);border-color:var(--bad)}
+.fb p{margin:0 0 6px} .fb p:last-child{margin:0}
+.fb .pts{font-family:var(--f-mono);font-weight:700}
+.stamp{flex:none;display:inline-block;border:3px solid currentColor;border-radius:6px;padding:4px 10px;font-family:var(--f-mono);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:13px;transform:rotate(-5deg);max-width:130px;text-align:center;line-height:1.2}
+.ok .stamp{color:var(--good)} .no .stamp{color:var(--bad)}
+.stamp.fresh{animation:slam .3s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes slam{from{transform:rotate(-5deg) scale(1.9);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.stamp.fresh{animation:none}}
+@media (max-width:520px){.fb{flex-direction:column}}
+.nextrow{display:flex;justify-content:flex-end;margin-top:16px}
+
+/* end */
+.rank{font-family:var(--f-display);font-size:clamp(34px,8vw,56px);text-transform:uppercase;font-weight:700;margin:6px 0 4px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
+.big div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.big b{display:block;font-family:var(--f-mono);font-size:26px}
+.big span{color:var(--muted);font-size:14px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+td.num{font-family:var(--f-mono)}
+.tag{font-family:var(--f-mono);font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.06em}
+.tag.rev{background:var(--warn-bg);color:var(--warn)} .tag.sol{background:var(--good-bg);color:var(--good)}
+textarea{width:100%;font-family:var(--f-mono);font-size:13px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical}
+.note{color:var(--muted);font-size:14px;margin:6px 0 0}
+
+/* field guide */
+.sheet{position:fixed;inset:0;background:rgba(8,12,32,.68);overflow:auto;padding:16px;z-index:10}
+.sheet-in{max-width:980px;margin:0 auto;background:var(--paper);border-radius:14px;padding:20px;border:1px solid var(--line)}
+.sheet-top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
+.sheet-top h2{font-size:30px;text-transform:uppercase}
+.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.gh{font-size:20px;text-transform:uppercase;letter-spacing:.04em;margin:18px 0 10px;color:var(--accent)}
+.gcard{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:10px;padding:12px 14px}
+.gcard h3{font-size:20px;margin-bottom:6px}
+.gcard p{margin:0 0 8px;font-size:15px}
+.gcard .tell{font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.gcard .tell b{color:var(--accent)}
+
+.ol{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+.step-row{display:flex;gap:10px;align-items:center;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:8px 10px}
+.step-row .no{flex:none;display:inline-grid;place-items:center;width:28px;height:28px;border-radius:6px;background:var(--paper);border:1px solid var(--line);font-family:var(--f-mono);font-weight:700;font-size:13px}
+.step-row .tx{flex:1;min-width:0}
+.step-row .mv{display:flex;gap:6px;flex:none}
+.mvb{width:40px;height:40px;border-radius:8px;border:2px solid var(--line);background:var(--card);font-size:18px;line-height:1}
+.mvb:hover:not(:disabled){border-color:var(--accent)} .mvb:disabled{opacity:.35;cursor:default}
+.step-row.ok{border-color:var(--good);background:var(--good-bg)}
+.step-row.bad{border-color:var(--bad);background:var(--bad-bg)}
+.step-row .why{display:block;font-size:14px;color:var(--muted);margin-top:2px}
+.step-row.done .why{color:var(--ink)}
+</style></head><body><a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:50;font:600 13px/1 system-ui,sans-serif;padding:8px 12px;border-radius:8px;background:#fff;color:#111;border:1px solid #888;text-decoration:none">← All games</a><div id="app"></div><script>
+
+"use strict";
+const SLUG="lp4";
+const SC=[
+ {t:"Clean install of Windows 11",who:"New hire PC",story:"A new PC arrives with a blank drive. Put the clean install in the right order.",
+  steps:[["Check that the PC meets the requirements (UEFI with Secure Boot, TPM 2.0, 4 GB RAM, 64 GB storage)","Find out first whether the hardware can run it at all."],
+   ["Back up any data you want to keep","A clean install erases the drive, so protect the data before you touch it."],
+   ["Boot from the USB installation media","Setup has to start from outside the installed OS, using the boot menu or boot order."],
+   ["Choose language and edition, and accept the license","The first Setup screens come before any disk choices."],
+   ["Choose Custom install, then select, partition and format the drive","You pick and prepare the destination before files are copied."],
+   ["Let Setup copy files and restart, and remove the USB media","Setup does the heavy lifting. Remove the media so the PC boots from the new install."],
+   ["Complete first-run setup: region, network and user account","The out-of-box experience comes after the install finishes."],
+   ["Install updates and drivers, then restore the user’s data","Patch the new OS before putting data back on it."]]},
+ {t:"In-place upgrade, Windows 10 to 11",who:"Existing PC",story:"A user keeps their files and apps and moves up to Windows 11. Order the upgrade.",
+  steps:[["Verify the PC supports Windows 11 (PC Health Check)","If it isn’t supported, nothing else matters."],
+   ["Back up the user’s data","An upgrade is usually safe, but a backup is your safety net."],
+   ["Install all pending Windows 10 updates","Upgrade from a fully patched system to reduce errors."],
+   ["Run Setup from Windows and choose Keep files and apps","This is the in-place path, as opposed to a clean install."],
+   ["Let the upgrade finish and restart as needed","It restarts several times. Don’t interrupt it."],
+   ["Verify apps, drivers and settings work","Check that everything survived the move."],
+   ["Confirm everything is fine before the rollback window ends","Windows keeps the old version for about 10 days so you can go back."]]},
+ {t:"Create a new employee account",who:"IT help desk",story:"A new accountant starts Monday. Set up the account safely, in the right order.",
+  steps:[["Confirm the request is approved by the employee’s manager","Never create access without authorization."],
+   ["Create the account with a standard user role, not an administrator","Least privilege: start with the minimum."],
+   ["Add the account to the correct security groups","Groups define what the role needs."],
+   ["Grant folder permissions to the group, not to the individual","Group permissions are easier to manage and audit."],
+   ["Require a password change at first sign-in and set up MFA","The user chooses their own secret, and a second factor protects it."],
+   ["Sign in as the user and test their access","Confirm they can reach what they need and nothing more."],
+   ["Document the account in the ticket","The next tech and auditors need the record."]]},
+ {t:"Prepare a new drive in Disk Management",who:"Storage setup",story:"A new internal drive is installed but doesn’t show up in File Explorer. Make it usable.",
+  steps:[["Connect the disk and open Disk Management","You need to see the disk before you can configure it."],
+   ["Initialize the disk and choose GPT","A new disk must be initialized with a partition style first."],
+   ["Right-click the unallocated space and create a New Simple Volume","The volume is the usable partition."],
+   ["Assign a drive letter","The wizard asks for the letter before formatting."],
+   ["Format the volume as NTFS","The file system makes the volume ready for files."],
+   ["Confirm it appears in File Explorer and copy a test file","Verify the result end to end."]]},
+ {t:"Retire a PC securely",who:"Asset management",story:"A PC is being retired. Handle the data and the hardware in the right order.",
+  steps:[["Back up or migrate the user’s data","Anything the business needs must be saved first."],
+   ["Securely wipe or destroy the drive","Data must be unrecoverable before the PC leaves your control."],
+   ["Record the wipe or destruction in the asset log","You need proof that the data was destroyed."],
+   ["Hand the PC to a certified e-waste recycler","Only after the data is gone and recorded."],
+   ["Update the asset inventory","Close the loop so the asset list is correct."]]}
+];
+const RANKS=[[.9,"Senior Technician","Your sequences are right. Ready for the procedure questions on the exam."],[.75,"Tier 2 Technician","Solid. Review the steps you reordered and replay."],[.55,"Tier 1 Technician","You have the basics. Think about what each step depends on, and try again."],[0,"Help Desk Intern","Everyone starts here. Reread why each step comes where it does, then replay."]];
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;};
+let BEST=null; try{BEST=JSON.parse(localStorage.getItem("tg-best-"+SLUG)||"null");}catch(e){}
+const $app=document.getElementById("app");
+let S;
+function fresh(){
+ return {screen:"start",i:0,order:SC.map(s=>{let o,n=0;do{o=shuffle(s.steps.map((_,k)=>k));n=o.filter((v,k)=>v!==k).length;}while(n<s.steps.length-1);return o;}),
+   tries:SC.map(()=>0),pts:SC.map(()=>null),rev:SC.map(()=>false),marks:null,done:SC.map(()=>false)};
+}
+function startView(){
+ return `<section class="hero"><div class="eyebrow">PC Support · Learning Plan 4 · Operating System Installation</div>
+ <h1>Install <span>Order</span> Challenge</h1>
+ <p class="lede">The steps are all there, but they are out of order. Use the arrows to put each procedure in the right sequence, then check it. Every step comes with the reason it belongs where it does.</p></section>
+ <div class="panel"><h2>Five procedures</h2><ul class="musts" style="gap:6px">${SC.map(s=>`<li>${esc(s.t)}</li>`).join("")}</ul>
+  <div class="row"><button type="button" class="btn" data-act="start" id="startBtn">Start</button>${BEST?`<span class="best">Best: ${BEST.score} pts · ${esc(BEST.rank)}</span>`:""}</div></div>
+ <div class="panel"><h2>How scoring works</h2><ul class="rules"><li><b>100</b>for the right order</li><li><b>−15</b>for each extra check</li><li><b>40</b>minimum for a solved procedure</li><li><b>20</b>if you reveal the answer</li></ul></div>`;
+}
+function playView(){
+ const i=S.i, sc=SC[i], n=SC.length, ord=S.order[i], done=S.done[i];
+ const score=S.pts.reduce((a,b)=>a+(b||0),0);
+ const segs=SC.map((_,k)=>`<i class="${S.done[k]?"done":k===i?"now":""}"></i>`).join("");
+ let h=`<div class="bar"><div class="segs" aria-hidden="true">${segs}</div><div class="stats"><span>Procedure <b>${i+1}</b>/${n}</span><span>Score <b>${score}</b></span><span>Checks <b>${S.tries[i]}</b></span></div></div>
+ <article class="ticket" id="top" tabindex="-1"><header class="tk-head"><span class="tk-id">#${6100+i*11}</span><span class="pri">Procedure</span><span class="tk-meta">${esc(sc.who)}</span></header>
+ <div class="tk-body"><h2 style="font-size:26px;margin-bottom:6px">${esc(sc.t)}</h2><p class="says" data-l="The situation" style="font-size:17px">${esc(sc.story)}</p></div></article>
+ <section class="stage"><h2><span class="step">1</span>Put the steps in order</h2><ol class="ol">`;
+ ord.forEach((si,pos)=>{
+  const st=sc.steps[si]; let cls="";
+  if(done) cls="ok done"; else if(S.marks) cls=S.marks[pos]?"ok":"bad";
+  h+=`<li class="step-row ${cls}"><span class="no">${pos+1}</span><span class="tx">${esc(st[0])}${done?`<span class="why">${esc(st[1])}</span>`:""}</span>${done?"":`<span class="mv"><button type="button" class="mvb" data-act="up" data-p="${pos}" aria-label="Move up: ${esc(st[0])}" ${pos===0?"disabled":""}>↑</button><button type="button" class="mvb" data-act="down" data-p="${pos}" aria-label="Move down: ${esc(st[0])}" ${pos===ord.length-1?"disabled":""}>↓</button></span>`}</li>`;
+ });
+ h+=`</ol>`;
+ if(!done){
+  h+=`<div class="row"><button type="button" class="btn" data-act="check" id="checkBtn">Check order</button>${S.tries[i]>=3?`<button type="button" class="btn ghost" data-act="reveal">Show the right order (20 pts)</button>`:""}</div>`;
+  if(S.marks){ const c=S.marks.filter(Boolean).length; h+=`<div class="fb no" id="fb" tabindex="-1" role="status"><span class="stamp">Out of order</span><div><p><b>${c} of ${ord.length}</b> steps are in the right place. Green rows are correct. Rethink the red ones: what has to be true before each step can happen?</p></div></div>`; }
+ } else {
+  h+=`<div class="fb ok" id="fb" tabindex="-1" role="status"><span class="stamp fresh">Correct order</span><div><p>${S.rev[i]?"Here is the right order.":"Every step is in the right place."} The reason for each step is shown under it.</p><p class="pts">+${S.pts[i]} points</p></div></div>
+  <div class="nextrow"><button type="button" class="btn" data-act="next" id="nextBtn">${i+1>=n?"Finish":"Next procedure"}</button></div>`;
+ }
+ return h+`</section>`;
+}
+function stats(){const total=S.pts.reduce((a,b)=>a+(b||0),0),max=SC.length*100,acc=total/max,r=RANKS.find(x=>acc>=x[0]);return{total,max,acc,rank:r[1],blurb:r[2]};}
+function endView(){
+ const st=stats();
+ const rows=SC.map((sc,k)=>`<tr><td>${esc(sc.t)}</td><td class="num">${S.tries[k]}</td><td class="num">${S.pts[k]}</td><td><span class="tag ${S.rev[k]?"rev":"sol"}">${S.rev[k]?"Revealed":"Solved"}</span></td></tr>`).join("");
+ const txt="Install Order Challenge\nRank: "+st.rank+"\nScore: "+st.total+" of "+st.max+"\nProcedures: "+SC.map((sc,k)=>sc.t+" ("+S.pts[k]+(S.rev[k]?", revealed":"")+")").join("; ");
+ return `<section class="hero" id="top" tabindex="-1"><div class="eyebrow">All procedures complete</div><div class="rank">${esc(st.rank)}</div><p class="lede">${esc(st.blurb)}</p></section>
+ <div class="big"><div><b>${st.total}</b><span>Score of ${st.max}${BEST&&BEST.score===st.total?" (new best)":""}</span></div><div><b>${S.tries.reduce((a,b)=>a+b,0)}</b><span>Total checks</span></div><div><b>${S.rev.filter(Boolean).length}</b><span>Revealed</span></div></div>
+ <div class="panel"><h2>Procedures</h2><div class="tablewrap"><table><thead><tr><th>Procedure</th><th>Checks</th><th>Points</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
+ <div class="panel"><h2>Your results</h2><textarea id="share" rows="6" readonly aria-label="Results text">${esc(txt)}</textarea><div class="row"><button type="button" class="btn small" data-act="copy">Copy results</button><span class="note" id="copymsg" role="status"></span></div></div>
+ <div class="row"><button type="button" class="btn" data-act="again">Play again</button></div>`;
+}
+function render(focus,keep){
+ $app.innerHTML=S.screen==="start"?startView():S.screen==="play"?playView():endView();
+ const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+ if(focus==="top"){window.scrollTo(0,0);document.getElementById("top")?.focus({preventScroll:true});}
+ else if(focus==="fb"){const e=document.getElementById("fb");if(e){e.focus({preventScroll:true});e.scrollIntoView({block:"center",behavior:reduce?"auto":"smooth"});}}
+ else if(keep){document.querySelector(`[data-act="${keep.a}"][data-p="${keep.p}"]`)?.focus({preventScroll:true});}
+}
+function move(p,d){const o=S.order[S.i],q=p+d;if(q<0||q>=o.length)return;[o[p],o[q]]=[o[q],o[p]];S.marks=null;render(null,{a:d<0?"up":"down",p:q});}
+function check(){
+ const i=S.i,o=S.order[i];S.tries[i]++;
+ S.marks=o.map((v,k)=>v===k);
+ if(S.marks.every(Boolean)){S.done[i]=true;S.pts[i]=Math.max(40,100-15*(S.tries[i]-1));S.marks=null;}
+ render("fb");
+}
+function reveal(){const i=S.i;S.order[i]=SC[i].steps.map((_,k)=>k);S.done[i]=true;S.rev[i]=true;S.pts[i]=20;S.marks=null;render("fb");}
+function finish(){S.screen="end";const st=stats();if(!BEST||st.total>BEST.score){BEST={score:st.total,rank:st.rank};try{localStorage.setItem("tg-best-"+SLUG,JSON.stringify(BEST));}catch(e){}}render("top");}
+$app.addEventListener("click",e=>{
+ const b=e.target.closest("[data-act]");if(!b||b.disabled)return;const a=b.dataset.act;
+ if(a==="start"||a==="again"){S=fresh();S.screen="play";render("top");}
+ else if(a==="up")move(+b.dataset.p,-1);
+ else if(a==="down")move(+b.dataset.p,1);
+ else if(a==="check")check();
+ else if(a==="reveal")reveal();
+ else if(a==="next"){if(S.i+1>=SC.length)finish();else{S.i++;S.marks=null;render("top");}}
+ else if(a==="copy"){const ta=document.getElementById("share"),msg=document.getElementById("copymsg");const fb=()=>{ta.focus();ta.select();msg.textContent="Press Ctrl+C (or Cmd+C) to copy.";};try{navigator.clipboard.writeText(ta.value).then(()=>{msg.textContent="Copied.";},fb);}catch(err){fb();}}
+});
+S=fresh();
+window.claude?.hot?.snapshot(()=>S);
+const boot=d=>{if(d&&d.screen&&d.order)S=d;render();};
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+
+</script></body></html>

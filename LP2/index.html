@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Build-a-PC Bench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: a help-desk ticket queue. Paper-blue page, white tickets, a dark console block for what the tech sees,
+   and rubber-stamp verdicts as the one bold moment. Layout: single centered column, one ticket at a time. */
+:root{
+  --ink:#16204d; --muted:#525d7d; --paper:#eef1f8; --card:#ffffff; --line:#cdd5e6;
+  --accent:#0f6674; --accent-bg:#dff1f3; --navy:#1e2761;
+  --good:#14653a; --good-bg:#e0f5e7; --bad:#a32020; --bad-bg:#fde6e6; --warn:#a24a08; --warn-bg:#fdf0d2;
+  --console:#121a40; --console-ink:#d9e3ff; --console-dim:#8fa0d6;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ink:#e9edfa; --muted:#a6b0d2; --paper:#0e1530; --card:#172046; --line:#2b3768;
+    --accent:#63c6d6; --accent-bg:#133a49; --navy:#a9b8ff;
+    --good:#74d89a; --good-bg:#14372a; --bad:#ff9a9a; --bad-bg:#3d1b24; --warn:#f2ad63; --warn-bg:#3b2d14;
+    --console:#0a1030; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ink:#e9edfa; --muted:#a6b0d2; --paper:#0e1530; --card:#172046; --line:#2b3768;
+  --accent:#63c6d6; --accent-bg:#133a49; --navy:#a9b8ff;
+  --good:#74d89a; --good-bg:#14372a; --bad:#ff9a9a; --bad-bg:#3d1b24; --warn:#f2ad63; --warn-bg:#3b2d14;
+  --console:#0a1030; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5}
+body.lock{overflow:hidden}
+#app{max-width:880px;margin:0 auto;padding:20px 16px 56px}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;line-height:1.1}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono)}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* buttons */
+.btn{border:2px solid var(--navy);background:var(--navy);color:#fff;border-radius:10px;padding:12px 20px;font-weight:600;font-size:16px}
+:root[data-theme="dark"] .btn{color:#0e1530}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn{color:#0e1530}}
+.btn:hover{filter:brightness(1.1)}
+.btn.ghost{background:transparent;color:var(--navy)}
+.btn.small{padding:8px 14px;font-size:14px}
+
+/* start */
+.hero{padding:28px 0 8px}
+.hero h1{font-size:clamp(40px,9vw,72px);font-weight:700;text-transform:uppercase;letter-spacing:-.01em;margin:10px 0 14px}
+.hero h1 span{color:var(--accent)}
+.lede{max-width:60ch;font-size:18px;color:var(--ink)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:18px}
+.panel h2{font-size:20px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.02em}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{border:2px solid var(--line);background:transparent;border-radius:10px;padding:10px 16px;font-weight:600;min-width:120px;text-align:left}
+.seg button small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.rules li{border-left:4px solid var(--accent);padding:2px 0 2px 12px;font-size:15px}
+.rules b{font-family:var(--f-mono);display:block;font-size:20px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.best{color:var(--muted);font-size:14px;font-family:var(--f-mono)}
+
+/* play */
+.bar{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.stats{display:flex;gap:18px;font-family:var(--f-mono);font-size:14px}
+.stats b{font-size:18px}
+.segs{display:flex;gap:4px;flex:1 1 200px;min-width:160px}
+.segs i{height:8px;flex:1;border-radius:4px;background:var(--line)}
+.segs i.done{background:var(--accent)}
+.segs i.now{background:var(--navy)}
+
+.ticket{background:var(--card);border:1px solid var(--line);border-left:8px solid var(--accent);border-radius:12px;overflow:hidden}
+.ticket.p-urgent{border-left-color:var(--bad)} .ticket.p-high{border-left-color:var(--warn)}
+.tk-head{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:12px 18px;border-bottom:2px dashed var(--line);font-family:var(--f-mono);font-size:13px}
+.tk-id{font-weight:700;font-size:15px}
+.pri{padding:1px 8px;border-radius:4px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:12px;background:var(--accent-bg);color:var(--accent)}
+.pri.urgent{background:var(--bad-bg);color:var(--bad)} .pri.high{background:var(--warn-bg);color:var(--warn)}
+.tk-meta{color:var(--muted)}
+.tk-body{padding:16px 18px 18px}
+.says{margin:0 0 14px;font-size:18px;font-weight:500}
+.says::before{content:attr(data-l);display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.desk{background:var(--console);color:var(--console-ink);border-radius:10px;padding:12px 16px}
+.desk h3{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--console-dim);font-weight:500;margin-bottom:8px}
+.desk ul{margin:0;padding:0;list-style:none;font-family:var(--f-mono);font-size:14px;display:grid;gap:5px}
+.desk li{padding-left:18px;position:relative}
+.desk li::before{content:">";position:absolute;left:0;color:var(--console-dim)}
+
+.stage{margin-top:16px}
+.stage h2{font-size:22px;display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.step{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--navy);color:var(--paper);font-family:var(--f-mono);font-size:15px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opts.one{grid-template-columns:1fr}
+@media (max-width:640px){.opts{grid-template-columns:1fr}}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:12px 14px;min-height:56px;width:100%}
+.opt .k{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;background:var(--paper);border:1px solid var(--line);font-family:var(--f-mono);font-size:13px;font-weight:700}
+.opts:not(.locked) .opt:hover{border-color:var(--accent)}
+.opt.type{font-weight:600;font-size:18px;align-items:center}
+.locked .opt{cursor:default}
+.opt.right{border-color:var(--good);background:var(--good-bg)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.opt.reveal{border-color:var(--good);border-style:dashed}
+.hintrow{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.hint{font-size:15px;background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:6px 12px}
+
+.fb{margin-top:12px;border-radius:10px;padding:14px 16px;display:flex;gap:16px;align-items:flex-start;background:var(--card);border:1px solid var(--line)}
+.fb.ok{background:var(--good-bg);border-color:var(--good)} .fb.no{background:var(--bad-bg);border-color:var(--bad)}
+.fb p{margin:0 0 6px} .fb p:last-child{margin:0}
+.fb .pts{font-family:var(--f-mono);font-weight:700}
+.stamp{flex:none;display:inline-block;border:3px solid currentColor;border-radius:6px;padding:4px 10px;font-family:var(--f-mono);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:13px;transform:rotate(-5deg);max-width:130px;text-align:center;line-height:1.2}
+.ok .stamp{color:var(--good)} .no .stamp{color:var(--bad)}
+.stamp.fresh{animation:slam .3s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes slam{from{transform:rotate(-5deg) scale(1.9);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.stamp.fresh{animation:none}}
+@media (max-width:520px){.fb{flex-direction:column}}
+.nextrow{display:flex;justify-content:flex-end;margin-top:16px}
+
+/* end */
+.rank{font-family:var(--f-display);font-size:clamp(34px,8vw,56px);text-transform:uppercase;font-weight:700;margin:6px 0 4px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
+.big div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.big b{display:block;font-family:var(--f-mono);font-size:26px}
+.big span{color:var(--muted);font-size:14px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+td.num{font-family:var(--f-mono)}
+.tag{font-family:var(--f-mono);font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.06em}
+.tag.rev{background:var(--warn-bg);color:var(--warn)} .tag.sol{background:var(--good-bg);color:var(--good)}
+textarea{width:100%;font-family:var(--f-mono);font-size:13px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical}
+.note{color:var(--muted);font-size:14px;margin:6px 0 0}
+
+/* field guide */
+.sheet{position:fixed;inset:0;background:rgba(8,12,32,.68);overflow:auto;padding:16px;z-index:10}
+.sheet-in{max-width:980px;margin:0 auto;background:var(--paper);border-radius:14px;padding:20px;border:1px solid var(--line)}
+.sheet-top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
+.sheet-top h2{font-size:30px;text-transform:uppercase}
+.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.gh{font-size:20px;text-transform:uppercase;letter-spacing:.04em;margin:18px 0 10px;color:var(--accent)}
+.gcard{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:10px;padding:12px 14px}
+.gcard h3{font-size:20px;margin-bottom:6px}
+.gcard p{margin:0 0 8px;font-size:15px}
+.gcard .tell{font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.gcard .tell b{color:var(--accent)}
+
+.slots{display:grid;grid-template-columns:1fr 1fr;gap:12px 14px;margin-top:6px}
+@media (max-width:640px){.slots{grid-template-columns:1fr}}
+.slot label{display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.slot select{width:100%;font:inherit;font-size:15px;padding:10px 12px;border-radius:8px;border:2px solid var(--line);background:var(--card);color:var(--ink)}
+.slot select:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.budget{display:flex;gap:18px;flex-wrap:wrap;align-items:baseline;font-family:var(--f-mono);margin-top:14px;padding:10px 14px;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.budget b{font-size:22px}
+.budget .over{color:var(--bad)} .budget .okc{color:var(--good)}
+.musts{margin:0;padding:0;list-style:none;display:grid;gap:5px}
+.musts li{padding-left:22px;position:relative}
+.musts li::before{content:"\25A1";position:absolute;left:0;color:var(--muted)}
+.musts.res li.y::before{content:"\2713";color:var(--good);font-weight:700}
+.musts.res li.n::before{content:"\2717";color:var(--bad);font-weight:700}
+.issues{margin:0;padding:0 0 0 18px;display:grid;gap:6px}
+details.rules{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+details.rules summary{cursor:pointer;font-weight:600}
+details.rules ul{margin:8px 0 0;padding-left:18px;display:grid;gap:4px;font-size:15px}
+</style></head><body><a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:50;font:600 13px/1 system-ui,sans-serif;padding:8px 12px;border-radius:8px;background:#fff;color:#111;border:1px solid #888;text-decoration:none">← All games</a><div id="app"></div><script>
+const PARTS = {
+ cpu:[
+  {id:"c1",n:"6-core, LGA1700, 65 W",socket:"LGA1700",cores:6,tdp:65,igpu:true,price:190},
+  {id:"c2",n:"8-core, AM5, 105 W",socket:"AM5",cores:8,tdp:105,igpu:true,price:280},
+  {id:"c3",n:"6-core, AM4, 65 W (no integrated graphics)",socket:"AM4",cores:6,tdp:65,igpu:false,price:130},
+  {id:"c4",n:"12-core, LGA1700, 125 W",socket:"LGA1700",cores:12,tdp:125,igpu:true,price:380},
+  {id:"c5",n:"4-core, AM4, 65 W",socket:"AM4",cores:4,tdp:65,igpu:true,price:100}],
+ board:[
+  {id:"m1",n:"ATX, LGA1700, DDR4",socket:"LGA1700",mem:"DDR4",form:"ATX",price:140},
+  {id:"m2",n:"Micro-ATX, LGA1700, DDR5",socket:"LGA1700",mem:"DDR5",form:"mATX",price:170},
+  {id:"m3",n:"ATX, AM5, DDR5",socket:"AM5",mem:"DDR5",form:"ATX",price:190},
+  {id:"m4",n:"Micro-ATX, AM4, DDR4",socket:"AM4",mem:"DDR4",form:"mATX",price:100},
+  {id:"m5",n:"ATX, AM4, DDR4",socket:"AM4",mem:"DDR4",form:"ATX",price:120}],
+ ram:[
+  {id:"r5",n:"8 GB DDR4",type:"DDR4",gb:8,price:25},
+  {id:"r1",n:"16 GB DDR4",type:"DDR4",gb:16,price:45},
+  {id:"r2",n:"32 GB DDR4",type:"DDR4",gb:32,price:80},
+  {id:"r3",n:"16 GB DDR5",type:"DDR5",gb:16,price:70},
+  {id:"r4",n:"32 GB DDR5",type:"DDR5",gb:32,price:120}],
+ gpu:[
+  {id:"g0",n:"None (use the CPU’s integrated graphics)",tdp:0,tier:0,price:0},
+  {id:"g1",n:"Entry graphics card, 75 W",tdp:75,tier:1,price:160},
+  {id:"g2",n:"Mid-range graphics card, 200 W",tdp:200,tier:2,price:330},
+  {id:"g3",n:"High-end graphics card, 320 W",tdp:320,tier:3,price:600}],
+ storage:[
+  {id:"s1",n:"512 GB SATA SSD",gb:512,ssd:true,price:45},
+  {id:"s2",n:"1 TB NVMe SSD",gb:1000,ssd:true,price:70},
+  {id:"s3",n:"2 TB NVMe SSD",gb:2000,ssd:true,price:130},
+  {id:"s4",n:"2 TB hard drive",gb:2000,ssd:false,price:55}],
+ psu:[
+  {id:"p1",n:"450 W power supply",w:450,price:55},
+  {id:"p2",n:"650 W power supply",w:650,price:80},
+  {id:"p3",n:"850 W power supply",w:850,price:120},
+  {id:"p4",n:"1000 W power supply",w:1000,price:160}],
+ case:[
+  {id:"k1",n:"ATX mid-tower case (fits ATX and Micro-ATX)",fits:["ATX","mATX"],compact:false,price:70},
+  {id:"k2",n:"Compact Micro-ATX case (fits Micro-ATX only)",fits:["mATX"],compact:true,price:55}],
+ cooler:[
+  {id:"o0",n:"Stock cooler (up to 65 W)",max:65,price:0},
+  {id:"o1",n:"Tower air cooler (up to 150 W)",max:150,price:40},
+  {id:"o2",n:"Liquid cooler (up to 250 W)",max:250,price:100}]
+};
+const SLOTS=[["cpu","Processor"],["board","Motherboard"],["ram","Memory"],["gpu","Graphics"],["storage","Storage"],["psu","Power supply"],["case","Case"],["cooler","CPU cooler"]];
+const SCENARIOS=[
+ {id:"office",title:"Accounting office PC",who:"Dana Whitfield, Accounting",budget:500,
+  story:"Dana needs a reliable desktop for spreadsheets and email, with a big local archive of old files. Nothing fancy, and the budget is tight.",
+  reqs:[{k:"ram",t:"At least 16 GB of memory",f:b=>b.ram.gb>=16},{k:"ssd",t:"An SSD of at least 1 TB",f:b=>b.storage.ssd&&b.storage.gb>=1000},{k:"cores",t:"At least 4 CPU cores",f:b=>b.cpu.cores>=4}]},
+ {id:"gamer",title:"Student gaming PC",who:"Jordan Ellis, Student",budget:1150,
+  story:"Jordan wants to play current games at 1080p and also do homework. Smooth frame rates matter more than looks.",
+  reqs:[{k:"gpu",t:"A mid-range graphics card or better",f:b=>b.gpu.tier>=2},{k:"ram",t:"At least 16 GB of memory",f:b=>b.ram.gb>=16},{k:"ssd",t:"An SSD of at least 1 TB",f:b=>b.storage.ssd&&b.storage.gb>=1000},{k:"cores",t:"At least 6 CPU cores",f:b=>b.cpu.cores>=6}]},
+ {id:"editor",title:"Video editing workstation",who:"Camera crew, Video",budget:1800,
+  story:"The crew edits 4K footage. Big projects, lots of clips, and rendering time is money.",
+  reqs:[{k:"cores",t:"At least 8 CPU cores",f:b=>b.cpu.cores>=8},{k:"ram",t:"At least 32 GB of memory",f:b=>b.ram.gb>=32},{k:"ssd",t:"An SSD of at least 2 TB",f:b=>b.storage.ssd&&b.storage.gb>=2000},{k:"gpu",t:"A mid-range graphics card or better",f:b=>b.gpu.tier>=2}]},
+ {id:"htpc",title:"Compact living-room PC",who:"Priya Raman, Marketing",budget:800,
+  story:"Priya wants a small, quiet PC that fits on a media shelf for streaming, browsing and light work.",
+  reqs:[{k:"case",t:"A compact case",f:b=>b.case.compact},{k:"tdp",t:"A processor of 65 W or less (stays cool and quiet)",f:b=>b.cpu.tdp<=65},{k:"cores6",t:"At least 6 CPU cores",f:b=>b.cpu.cores>=6},{k:"ram",t:"At least 16 GB of memory",f:b=>b.ram.gb>=16},{k:"ssd",t:"An SSD of at least 512 GB",f:b=>b.storage.ssd&&b.storage.gb>=512},{k:"cores",t:"At least 4 CPU cores",f:b=>b.cpu.cores>=4}]},
+ {id:"lab",title:"School computer lab",who:"Lab coordinator, IT",budget:410,
+  story:"The school is buying machines for a classroom lab. Every dollar counts, but they still need to run modern software.",
+  reqs:[{k:"ram",t:"At least 16 GB of memory",f:b=>b.ram.gb>=16},{k:"ssd",t:"An SSD of at least 512 GB",f:b=>b.storage.ssd&&b.storage.gb>=512},{k:"cores",t:"At least 4 CPU cores",f:b=>b.cpu.cores>=4}]}
+];
+function cost(b){return SLOTS.reduce((s,[k])=>s+(b[k]?b[k].price:0),0);}
+function needW(b){return Math.ceil(((b.cpu?b.cpu.tdp:0)+(b.gpu?b.gpu.tdp:0)+100)*1.2);}
+function issues(b){
+  const o=[];
+  if(b.cpu&&b.board&&b.cpu.socket!==b.board.socket) o.push("The processor uses the "+b.cpu.socket+" socket, but the motherboard has an "+b.board.socket+" socket. They must match.");
+  if(b.ram&&b.board&&b.ram.type!==b.board.mem) o.push("The memory is "+b.ram.type+" but the motherboard takes "+b.board.mem+". RAM generations are not interchangeable.");
+  if(b.case&&b.board&&!b.case.fits.includes(b.board.form)) o.push("The "+b.board.form+" motherboard does not fit in this case. Pick a larger case or a smaller board.");
+  if(b.psu&&b.cpu&&b.gpu&&b.psu.w<needW(b)) o.push("The power supply is too small. CPU + graphics + about 100 W for everything else, plus 20% headroom, needs about "+needW(b)+" W, and this one gives "+b.psu.w+" W.");
+  if(b.cooler&&b.cpu&&b.cooler.max<b.cpu.tdp) o.push("The cooler handles up to "+b.cooler.max+" W but the processor makes up to "+b.cpu.tdp+" W. It would overheat.");
+  if(b.cpu&&b.gpu&&!b.cpu.igpu&&b.gpu.tier===0) o.push("This processor has no integrated graphics, so the PC would have no display output. Add a graphics card.");
+  return o;
+}
+function evaluate(b,sc){
+  const missing=SLOTS.filter(([k])=>!b[k]);
+  if(missing.length) return {complete:false,missing};
+  const is=issues(b), reqs=sc.reqs.map(r=>({t:r.t,ok:!!r.f(b)})), c=cost(b);
+  const over=c>sc.budget;
+  return {complete:true,issues:is,reqs,cost:c,over,ok:!is.length&&reqs.every(r=>r.ok)&&!over};
+}
+function solve(sc){
+  let best=null;
+  const L=SLOTS.map(([k])=>PARTS[k]);
+  const pick={};
+  (function rec(i){
+    if(i===L.length){ const r=evaluate(pick,sc); if(r.ok&&(!best||r.cost<best.cost)) best={cost:r.cost,b:Object.assign({},pick)}; return; }
+    for(const p of L[i]){ pick[SLOTS[i][0]]=p; rec(i+1); }
+  })(0);
+  return best;
+}
+
+
+"use strict";
+const SLUG="lp2";
+let S={screen:"start",i:0,picks:SCENARIOS.map(()=>({})),tries:SCENARIOS.map(()=>0),pts:SCENARIOS.map(()=>null),rev:SCENARIOS.map(()=>false),last:null};
+let BEST=null; try{BEST=JSON.parse(localStorage.getItem("tg-best-"+SLUG)||"null");}catch(e){}
+const $app=document.getElementById("app");
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const RANKS=[[.9,"Senior Technician","You build to spec, within budget, with no wasted parts. Ready for this part of the exam."],[.75,"Tier 2 Technician","Solid builds. Check the compatibility rules you missed and replay."],[.55,"Tier 1 Technician","You have the basics. Reread the rules panel and try again."],[0,"Help Desk Intern","Everyone starts here. Use the rules panel and take another run."]];
+const money=n=>"$"+n.toLocaleString("en-US");
+function build(i){ const o={}; SLOTS.forEach(([k])=>{ const id=S.picks[i][k]; if(id) o[k]=PARTS[k].find(p=>p.id===id); }); return o; }
+function totals(i){ const b=build(i); const c=cost(b), sc=SCENARIOS[i]; return {c,over:c>sc.budget}; }
+function startView(){
+ return `<section class="hero"><div class="eyebrow">PC Support · Learning Plan 2 · PC Hardware</div>
+ <h1>Build-a-PC <span>Bench</span></h1>
+ <p class="lede">Five customers, five budgets. Choose every part, then run the compatibility check. The bench will tell you exactly what doesn’t fit, and why.</p></section>
+ <div class="panel"><h2>Before you start</h2>${rulesList()}
+  <div class="row"><button type="button" class="btn" data-act="start" id="startBtn">Start building</button>${BEST?`<span class="best">Best: ${BEST.score} pts · ${esc(BEST.rank)}</span>`:""}</div></div>
+ <div class="panel"><h2>How scoring works</h2><ul class="rules">
+  <li><b>100</b>for an approved build</li><li><b>−10</b>for each extra check</li><li><b>+25</b>if you finish 10% under budget</li><li><b>20</b>if you reveal the answer</li></ul></div>`;
+}
+function rulesList(){
+ return `<ul class="musts" style="gap:6px">
+  <li>The CPU socket must match the motherboard socket.</li>
+  <li>The RAM generation (DDR4 or DDR5) must match the motherboard.</li>
+  <li>The motherboard form factor must fit the case.</li>
+  <li>The power supply needs CPU + graphics watts + about 100 W for everything else, plus 20% headroom.</li>
+  <li>The cooler must handle the CPU’s heat output (TDP).</li>
+  <li>A CPU with no integrated graphics needs a graphics card.</li></ul>`;
+}
+function playView(){
+ const i=S.i, sc=SCENARIOS[i], n=SCENARIOS.length, t=totals(i);
+ const segs=SCENARIOS.map((_,k)=>`<i class="${S.pts[k]!==null&&k<i?"done":k===i?"now":""}"></i>`).join("");
+ const score=S.pts.reduce((a,b)=>a+(b||0),0);
+ const done=S.pts[i]!==null;
+ let h=`<div class="bar"><div class="segs" aria-hidden="true">${segs}</div><div class="stats"><span>Build <b>${i+1}</b>/${n}</span><span>Score <b>${score}</b></span><span>Checks <b>${S.tries[i]}</b></span></div></div>
+ <article class="ticket" id="top" tabindex="-1"><header class="tk-head"><span class="tk-id">#${5100+i*17}</span><span class="pri">Build order</span><span class="tk-meta">${esc(sc.who)}</span></header>
+ <div class="tk-body"><h2 style="font-size:26px;margin-bottom:6px">${esc(sc.title)}</h2><p class="says" data-l="The customer" style="font-size:17px">${esc(sc.story)}</p>
+ <div class="desk"><h3>Must have · Budget ${money(sc.budget)}</h3><ul>${sc.reqs.map(r=>`<li>${esc(r.t)}</li>`).join("")}</ul></div></div></article>
+ <section class="stage"><h2><span class="step">1</span>Choose the parts</h2><div class="slots">`;
+ SLOTS.forEach(([k,label])=>{
+  h+=`<div class="slot"><label for="sl-${k}">${label}</label><select id="sl-${k}" data-slot="${k}" ${done?"disabled":""}><option value="">Choose…</option>${PARTS[k].map(p=>`<option value="${p.id}" ${S.picks[i][k]===p.id?"selected":""}>${esc(p.n)} · ${money(p.price)}</option>`).join("")}</select></div>`;
+ });
+ h+=`</div><div class="budget" id="budget" aria-live="polite">Total <b class="${t.over?"over":"okc"}" id="tot">${money(t.c)}</b><span>of ${money(sc.budget)}</span></div>
+ <details class="rules"><summary>Compatibility rules</summary>${rulesList()}</details>`;
+ if(!done){
+  h+=`<div class="row"><button type="button" class="btn" data-act="check" id="checkBtn">Check build</button>${S.tries[i]>=3?`<button type="button" class="btn ghost" data-act="reveal">Show a working build (20 pts)</button>`:""}</div>`;
+ }
+ h+=`</section>`;
+ if(S.last&&S.last.i===i){
+  const r=S.last.r;
+  if(!r.complete){
+   h+=`<div class="fb no" id="fb" tabindex="-1" role="status"><span class="stamp">Incomplete</span><div><p>Choose a part for every slot first: ${r.missing.map(m=>m[1]).join(", ")}.</p></div></div>`;
+  } else {
+   h+=`<div class="fb ${r.ok?"ok":"no"}" id="fb" tabindex="-1" role="status"><span class="stamp ${S.last.fresh?"fresh":""}">${r.ok?"Approved":"Rejected"}</span><div>`;
+   if(r.issues.length) h+=`<p><b>Compatibility problems</b></p><ul class="issues">${r.issues.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
+   else h+=`<p><b>Everything is compatible.</b></p>`;
+   h+=`<p style="margin-top:10px"><b>Customer requirements</b></p><ul class="musts res">${r.reqs.map(q=>`<li class="${q.ok?"y":"n"}">${esc(q.t)}</li>`).join("")}</ul>`;
+   h+=`<p style="margin-top:10px"><b>Cost</b> ${money(r.cost)} of ${money(sc.budget)}${r.over?` <span style="color:var(--bad)">(over budget by ${money(r.cost-sc.budget)})</span>`:""}</p>`;
+   if(r.ok&&S.pts[i]!==null) h+=`<p class="pts">+${S.pts[i]} points${S.rev[i]?" (answer revealed)":""}</p>`;
+   h+=`</div></div>`;
+  }
+ }
+ if(done) h+=`<div class="nextrow"><button type="button" class="btn" data-act="next" id="nextBtn">${i+1>=n?"Finish":"Next build"}</button></div>`;
+ return h;
+}
+function stats(){ const total=S.pts.reduce((a,b)=>a+(b||0),0); const max=SCENARIOS.length*125; const acc=total/max; const r=RANKS.find(x=>acc>=x[0]); return {total,max,acc,rank:r[1],blurb:r[2]}; }
+function endView(){
+ const st=stats();
+ const rows=SCENARIOS.map((sc,k)=>`<tr><td>${esc(sc.title)}</td><td class="num">${S.tries[k]}</td><td class="num">${S.pts[k]}</td><td><span class="tag ${S.rev[k]?"rev":"sol"}">${S.rev[k]?"Revealed":"Built"}</span></td></tr>`).join("");
+ const txt="Build-a-PC Bench\nRank: "+st.rank+"\nScore: "+st.total+" of "+st.max+"\nBuilds: "+SCENARIOS.map((sc,k)=>sc.title+" ("+S.pts[k]+(S.rev[k]?", revealed":"")+")").join("; ");
+ return `<section class="hero" id="top" tabindex="-1"><div class="eyebrow">All builds complete</div><div class="rank">${esc(st.rank)}</div><p class="lede">${esc(st.blurb)}</p></section>
+ <div class="big"><div><b>${st.total}</b><span>Score of ${st.max}${BEST&&BEST.score===st.total?" (new best)":""}</span></div><div><b>${S.tries.reduce((a,b)=>a+b,0)}</b><span>Total checks</span></div><div><b>${S.rev.filter(Boolean).length}</b><span>Revealed</span></div></div>
+ <div class="panel"><h2>Builds</h2><div class="tablewrap"><table><thead><tr><th>Build</th><th>Checks</th><th>Points</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></div>
+ <div class="panel"><h2>Your results</h2><textarea id="share" rows="6" readonly aria-label="Results text">${esc(txt)}</textarea>
+ <div class="row"><button type="button" class="btn small" data-act="copy">Copy results</button><span class="note" id="copymsg" role="status"></span></div></div>
+ <div class="row"><button type="button" class="btn" data-act="again">Play again</button></div>`;
+}
+function render(focus){
+ $app.innerHTML=S.screen==="start"?startView():S.screen==="play"?playView():endView();
+ if(S.last) S.last.fresh=false;
+ const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+ if(focus==="top"){ window.scrollTo(0,0); document.getElementById("top")?.focus({preventScroll:true}); }
+ else if(focus==="fb"){ const e=document.getElementById("fb"); if(e){ e.focus({preventScroll:true}); e.scrollIntoView({block:"center",behavior:reduce?"auto":"smooth"}); } }
+}
+function check(){
+ const i=S.i, sc=SCENARIOS[i]; const r=evaluate(build(i),sc);
+ if(!r.complete){ S.last={i,r,fresh:false}; render("fb"); return; }
+ S.tries[i]++;
+ if(r.ok){ const base=Math.max(40,100-10*(S.tries[i]-1)); const bonus=r.cost<=sc.budget*0.9?25:0; S.pts[i]=base+bonus; }
+ S.last={i,r,fresh:true}; render("fb");
+}
+function reveal(){
+ const i=S.i, sc=SCENARIOS[i]; const s=solve(sc);
+ SLOTS.forEach(([k])=>{ S.picks[i][k]=s.b[k].id; });
+ S.rev[i]=true; S.pts[i]=20; S.last={i,r:evaluate(build(i),sc),fresh:true}; render("fb");
+}
+function finish(){
+ S.screen="end"; const st=stats();
+ if(!BEST||st.total>BEST.score){ BEST={score:st.total,rank:st.rank}; try{localStorage.setItem("tg-best-"+SLUG,JSON.stringify(BEST));}catch(e){} }
+ render("top");
+}
+$app.addEventListener("change",e=>{
+ const sel=e.target.closest("select[data-slot]"); if(!sel) return;
+ S.picks[S.i][sel.dataset.slot]=sel.value||undefined;
+ const t=totals(S.i), el=document.getElementById("tot"); el.textContent=money(t.c); el.className=t.over?"over":"okc";
+});
+$app.addEventListener("click",e=>{
+ const b=e.target.closest("[data-act]"); if(!b||b.disabled) return; const a=b.dataset.act;
+ if(a==="start"||a==="again"){ S={screen:"play",i:0,picks:SCENARIOS.map(()=>({})),tries:SCENARIOS.map(()=>0),pts:SCENARIOS.map(()=>null),rev:SCENARIOS.map(()=>false),last:null}; render("top"); }
+ else if(a==="check") check();
+ else if(a==="reveal") reveal();
+ else if(a==="next"){ if(S.i+1>=SCENARIOS.length) finish(); else { S.i++; S.last=null; render("top"); } }
+ else if(a==="copy"){ const ta=document.getElementById("share"),msg=document.getElementById("copymsg"); const fb=()=>{ta.focus();ta.select();msg.textContent="Press Ctrl+C (or Cmd+C) to copy.";}; try{navigator.clipboard.writeText(ta.value).then(()=>{msg.textContent="Copied.";},fb);}catch(err){fb();} }
+});
+window.claude?.hot?.snapshot(()=>S);
+const boot=d=>{ if(d&&d.screen&&d.picks) S=d; render(); };
+window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
+
+</script></body></html>

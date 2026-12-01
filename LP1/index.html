@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safety and Service Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;700&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Plan: a help-desk ticket queue. Paper-blue page, white tickets, a dark console block for what the tech sees,
+   and rubber-stamp verdicts as the one bold moment. Layout: single centered column, one ticket at a time. */
+:root{
+  --ink:#16204d; --muted:#525d7d; --paper:#eef1f8; --card:#ffffff; --line:#cdd5e6;
+  --accent:#0f6674; --accent-bg:#dff1f3; --navy:#1e2761;
+  --good:#14653a; --good-bg:#e0f5e7; --bad:#a32020; --bad-bg:#fde6e6; --warn:#a24a08; --warn-bg:#fdf0d2;
+  --console:#121a40; --console-ink:#d9e3ff; --console-dim:#8fa0d6;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --f-body:"IBM Plex Sans",Arial,sans-serif;
+  --f-mono:"IBM Plex Mono",Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --ink:#e9edfa; --muted:#a6b0d2; --paper:#0e1530; --card:#172046; --line:#2b3768;
+    --accent:#63c6d6; --accent-bg:#133a49; --navy:#a9b8ff;
+    --good:#74d89a; --good-bg:#14372a; --bad:#ff9a9a; --bad-bg:#3d1b24; --warn:#f2ad63; --warn-bg:#3b2d14;
+    --console:#0a1030; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --ink:#e9edfa; --muted:#a6b0d2; --paper:#0e1530; --card:#172046; --line:#2b3768;
+  --accent:#63c6d6; --accent-bg:#133a49; --navy:#a9b8ff;
+  --good:#74d89a; --good-bg:#14372a; --bad:#ff9a9a; --bad-bg:#3d1b24; --warn:#f2ad63; --warn-bg:#3b2d14;
+  --console:#0a1030; color-scheme:dark;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--f-body);font-size:16px;line-height:1.5}
+body.lock{overflow:hidden}
+#app{max-width:880px;margin:0 auto;padding:20px 16px 56px}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance;line-height:1.1}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--f-mono)}
+.eyebrow{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted)}
+
+/* buttons */
+.btn{border:2px solid var(--navy);background:var(--navy);color:#fff;border-radius:10px;padding:12px 20px;font-weight:600;font-size:16px}
+:root[data-theme="dark"] .btn{color:#0e1530}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .btn{color:#0e1530}}
+.btn:hover{filter:brightness(1.1)}
+.btn.ghost{background:transparent;color:var(--navy)}
+.btn.small{padding:8px 14px;font-size:14px}
+
+/* start */
+.hero{padding:28px 0 8px}
+.hero h1{font-size:clamp(40px,9vw,72px);font-weight:700;text-transform:uppercase;letter-spacing:-.01em;margin:10px 0 14px}
+.hero h1 span{color:var(--accent)}
+.lede{max-width:60ch;font-size:18px;color:var(--ink)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:18px}
+.panel h2{font-size:20px;margin-bottom:10px;text-transform:uppercase;letter-spacing:.02em}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button{border:2px solid var(--line);background:transparent;border-radius:10px;padding:10px 16px;font-weight:600;min-width:120px;text-align:left}
+.seg button small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+.seg button[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-bg)}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:0;padding:0;list-style:none}
+.rules li{border-left:4px solid var(--accent);padding:2px 0 2px 12px;font-size:15px}
+.rules b{font-family:var(--f-mono);display:block;font-size:20px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.best{color:var(--muted);font-size:14px;font-family:var(--f-mono)}
+
+/* play */
+.bar{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:12px}
+.stats{display:flex;gap:18px;font-family:var(--f-mono);font-size:14px}
+.stats b{font-size:18px}
+.segs{display:flex;gap:4px;flex:1 1 200px;min-width:160px}
+.segs i{height:8px;flex:1;border-radius:4px;background:var(--line)}
+.segs i.done{background:var(--accent)}
+.segs i.now{background:var(--navy)}
+
+.ticket{background:var(--card);border:1px solid var(--line);border-left:8px solid var(--accent);border-radius:12px;overflow:hidden}
+.ticket.p-urgent{border-left-color:var(--bad)} .ticket.p-high{border-left-color:var(--warn)}
+.tk-head{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;padding:12px 18px;border-bottom:2px dashed var(--line);font-family:var(--f-mono);font-size:13px}
+.tk-id{font-weight:700;font-size:15px}
+.pri{padding:1px 8px;border-radius:4px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;font-size:12px;background:var(--accent-bg);color:var(--accent)}
+.pri.urgent{background:var(--bad-bg);color:var(--bad)} .pri.high{background:var(--warn-bg);color:var(--warn)}
+.tk-meta{color:var(--muted)}
+.tk-body{padding:16px 18px 18px}
+.says{margin:0 0 14px;font-size:18px;font-weight:500}
+.says::before{content:attr(data-l);display:block;font-family:var(--f-mono);font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.desk{background:var(--console);color:var(--console-ink);border-radius:10px;padding:12px 16px}
+.desk h3{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--console-dim);font-weight:500;margin-bottom:8px}
+.desk ul{margin:0;padding:0;list-style:none;font-family:var(--f-mono);font-size:14px;display:grid;gap:5px}
+.desk li{padding-left:18px;position:relative}
+.desk li::before{content:">";position:absolute;left:0;color:var(--console-dim)}
+
+.stage{margin-top:16px}
+.stage h2{font-size:22px;display:flex;gap:10px;align-items:center;margin-bottom:10px}
+.step{display:inline-grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--navy);color:var(--paper);font-family:var(--f-mono);font-size:15px}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opts.one{grid-template-columns:1fr}
+@media (max-width:640px){.opts{grid-template-columns:1fr}}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:12px 14px;min-height:56px;width:100%}
+.opt .k{flex:none;display:inline-grid;place-items:center;width:26px;height:26px;border-radius:6px;background:var(--paper);border:1px solid var(--line);font-family:var(--f-mono);font-size:13px;font-weight:700}
+.opts:not(.locked) .opt:hover{border-color:var(--accent)}
+.opt.type{font-weight:600;font-size:18px;align-items:center}
+.locked .opt{cursor:default}
+.opt.right{border-color:var(--good);background:var(--good-bg)}
+.opt.wrong{border-color:var(--bad);background:var(--bad-bg)}
+.opt.reveal{border-color:var(--good);border-style:dashed}
+.hintrow{margin-top:10px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.hint{font-size:15px;background:var(--warn-bg);color:var(--warn);border-radius:8px;padding:6px 12px}
+
+.fb{margin-top:12px;border-radius:10px;padding:14px 16px;display:flex;gap:16px;align-items:flex-start;background:var(--card);border:1px solid var(--line)}
+.fb.ok{background:var(--good-bg);border-color:var(--good)} .fb.no{background:var(--bad-bg);border-color:var(--bad)}
+.fb p{margin:0 0 6px} .fb p:last-child{margin:0}
+.fb .pts{font-family:var(--f-mono);font-weight:700}
+.stamp{flex:none;display:inline-block;border:3px solid currentColor;border-radius:6px;padding:4px 10px;font-family:var(--f-mono);font-weight:700;text-transform:uppercase;letter-spacing:.12em;font-size:13px;transform:rotate(-5deg);max-width:130px;text-align:center;line-height:1.2}
+.ok .stamp{color:var(--good)} .no .stamp{color:var(--bad)}
+.stamp.fresh{animation:slam .3s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes slam{from{transform:rotate(-5deg) scale(1.9);opacity:0}to{transform:rotate(-5deg) scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.stamp.fresh{animation:none}}
+@media (max-width:520px){.fb{flex-direction:column}}
+.nextrow{display:flex;justify-content:flex-end;margin-top:16px}
+
+/* end */
+.rank{font-family:var(--f-display);font-size:clamp(34px,8vw,56px);text-transform:uppercase;font-weight:700;margin:6px 0 4px}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-top:14px}
+.big div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.big b{display:block;font-family:var(--f-mono);font-size:26px}
+.big span{color:var(--muted);font-size:14px}
+.tablewrap{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);white-space:nowrap}
+th{font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);font-weight:500}
+td.num{font-family:var(--f-mono)}
+.tag{font-family:var(--f-mono);font-size:12px;font-weight:700;padding:2px 8px;border-radius:4px;text-transform:uppercase;letter-spacing:.06em}
+.tag.rev{background:var(--warn-bg);color:var(--warn)} .tag.sol{background:var(--good-bg);color:var(--good)}
+textarea{width:100%;font-family:var(--f-mono);font-size:13px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px;resize:vertical}
+.note{color:var(--muted);font-size:14px;margin:6px 0 0}
+
+/* field guide */
+.sheet{position:fixed;inset:0;background:rgba(8,12,32,.68);overflow:auto;padding:16px;z-index:10}
+.sheet-in{max-width:980px;margin:0 auto;background:var(--paper);border-radius:14px;padding:20px;border:1px solid var(--line)}
+.sheet-top{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
+.sheet-top h2{font-size:30px;text-transform:uppercase}
+.guide{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.gh{font-size:20px;text-transform:uppercase;letter-spacing:.04em;margin:18px 0 10px;color:var(--accent)}
+.gcard{background:var(--card);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:10px;padding:12px 14px}
+.gcard h3{font-size:20px;margin-bottom:6px}
+.gcard p{margin:0 0 8px;font-size:15px}
+.gcard .tell{font-family:var(--f-mono);font-size:13px;color:var(--muted)}
+.gcard .tell b{color:var(--accent)}
+</style>
+</head>
+<body><a href="../index.html" style="position:fixed;top:8px;left:8px;z-index:50;font:600 13px/1 system-ui,sans-serif;padding:8px 12px;border-radius:8px;background:#fff;color:#111;border:1px solid #888;text-decoration:none">← All games</a>
+<div id="app"></div>
+<script>
+"use strict";
+/* ---------- Content ---------- */
+const CFG = {"slug": "lp1", "title": "Safety and Service Desk", "eyebrow": "PC Support · Learning Plan 1 · IT Foundations", "h1": ["Safety and", "Service", "Desk"], "lede": "Tickets come in from a busy office. Read what is reported, check the scene, name the issue, then pick the safe and professional response. Every wrong call comes with an explanation.", "q1": "What is the issue here?", "desk": "The scene", "says": "Reported", "types": {"esd": {"name": "ESD risk", "how": "Static discharge from your body or tools can damage components, often with no sign at the time.", "tell": "Dry air, carpet, and handling parts without grounding.", "cat": "s"}, "electrical": {"name": "Electrical hazard", "how": "Stored or live electricity in power supplies, CRTs and wiring can injure or kill, even when unplugged.", "tell": "Opening a PSU or CRT, or a fire involving live equipment.", "cat": "s"}, "physical": {"name": "Physical safety", "how": "Lifting, tripping and sharp-edge hazards while moving and installing equipment.", "tell": "Heavy equipment, or loose cables across a walkway.", "cat": "s"}, "ewaste": {"name": "E-waste disposal", "how": "Computers, monitors, batteries and toner contain materials that must go to certified recyclers, not the trash.", "tell": "Old gear piled up, or a request to just throw it out.", "cat": "e"}, "sds": {"name": "Chemical handling (SDS)", "how": "A Safety Data Sheet describes a product’s hazards, first aid, handling and cleanup.", "tell": "A spill or leak and a question about what to do.", "cat": "e"}, "conduct": {"name": "Professional conduct", "how": "How you speak, behave and protect privacy shapes user trust as much as the fix does.", "tell": "An upset user, a confidentiality question or a communication slip.", "cat": "p"}, "docs": {"name": "Documentation", "how": "Complete tickets record who, what, when, the steps taken, root cause and resolution, so the next tech and the business can use them.", "tell": "A vague ticket, or repeated problems with no record.", "cat": "p"}}, "order": ["esd", "electrical", "physical", "ewaste", "sds", "conduct", "docs"], "groups": [["s", "Safety"], ["e", "Environmental"], ["p", "Professionalism and records"]], "tickets": [{"id": "esd1", "t": "esd", "who": "Tyler Brooks", "dept": "Field tech", "dev": "Office with carpet", "pri": "normal", "says": "Winter day, dry air, carpeted office. I’m about to swap RAM in an HP desktop and I don’t have a wrist strap in my bag.", "seen": ["Humidity in the room is 18%", "Carpeted floor and a synthetic chair", "The RAM sticks are loose on the desk, outside their bags", "The power cable is still plugged in"], "opts": ["esd", "electrical", "physical", "conduct"], "hint": "What can your body build up on a dry day?", "whyT": "Low humidity and carpet build up static charge, and handling parts without grounding can damage them. That is an ESD risk.", "q": "What do you do before touching the RAM?", "r": [{"t": "Unplug the PC, use a strap clipped to bare chassis metal (or an anti-static mat), and keep parts bagged until installing", "w": "A strap to bare chassis metal keeps you and the part at the same potential, and bagging limits exposure."}, {"t": "Touch the case once and carry on", "w": "A single touch is only a fallback. Charge builds up again as you move."}, {"t": "Leave the cord plugged in so the chassis stays grounded", "w": "Unplug it before opening. The strap does the grounding."}, {"t": "Wear rubber gloves", "w": "Rubber can build up static instead of draining it."}]}, {"id": "ele1", "t": "electrical", "who": "Hannah Cole", "dept": "Facilities", "dev": "Failed power supply", "pri": "normal", "says": "The desktop PSU died and my manager says to open it up and swap the bad capacitor to save money.", "seen": ["The PSU is sealed and labeled “No user serviceable parts”", "The PC has been unplugged for two days", "A replacement PSU costs about $55", "The supervisor suggests using a screwdriver to discharge it"], "opts": ["electrical", "esd", "physical", "docs"], "hint": "What can still be stored inside after it is unplugged?", "whyT": "Capacitors inside a PSU can hold a dangerous charge long after it is unplugged. Opening one is an electrical hazard.", "q": "What do you tell the manager?", "r": [{"t": "Don’t open it. Replace the PSU and recycle the old one", "w": "PSUs are cheap to replace and can hold a lethal charge. Never open them."}, {"t": "Open it carefully, since it has been unplugged for two days", "w": "Even after two days, capacitors can retain charge."}, {"t": "Discharge it with a screwdriver, then open it", "w": "Shorting a capacitor with a screwdriver is dangerous and can damage parts."}, {"t": "Open it while wearing insulated gloves", "w": "Gloves are not a safe control against stored energy."}]}, {"id": "ele2", "t": "electrical", "who": "Server closet", "dept": "IT", "dev": "Burning power strip", "pri": "urgent", "says": "There’s a small fire and smoke coming from a power strip in the server closet.", "seen": ["Flames at the base of a power strip", "Racks are still running", "Two extinguishers on the wall: water type and CO2 (Class C)", "The alarm pull is just outside the door"], "opts": ["electrical", "physical", "esd", "sds"], "hint": "What is the fuel here, and what conducts electricity?", "whyT": "A fire involving live equipment is an electrical fire. It needs a Class C extinguisher (CO2 or dry chemical), never water.", "q": "What do you do?", "r": [{"t": "Pull the alarm, call for help, and use the CO2 (Class C) extinguisher only if the fire is small and your exit is behind you", "w": "Raise the alarm first, and use the right extinguisher only when it is small and safe."}, {"t": "Throw a bucket of water on it", "w": "Water conducts electricity and can electrocute you."}, {"t": "Use the water extinguisher", "w": "Water extinguishers are for ordinary combustibles, not live electrical fires."}, {"t": "Pull the burning strip out by hand and carry it outside", "w": "You could be burned or shocked. Never handle burning equipment."}]}, {"id": "phy1", "t": "physical", "who": "Greg Turner", "dept": "Data center", "dev": "60-lb server", "pri": "normal", "says": "I have to move a 60-pound server into the bottom rack by myself. Nobody else is around.", "seen": ["The server weighs about 60 lb", "The rack slot is at floor level", "A wheeled cart is in the next room", "Cables from another job are lying across the aisle"], "opts": ["physical", "electrical", "esd", "conduct"], "hint": "Think about your back and the walkway.", "whyT": "Heavy loads and cables across a walkway are physical hazards: lifting injuries and tripping.", "q": "How do you move it?", "r": [{"t": "Get a helper or the cart, clear the cables, and lift with your legs keeping the load close", "w": "Use help or a cart for heavy loads, remove trip hazards and lift with your legs."}, {"t": "Bend at the waist and lift it fast", "w": "Lifting with your back is how injuries happen."}, {"t": "Drag it across the floor by its cables", "w": "That can damage the server and the cables."}, {"t": "Lift it alone but wear a back brace", "w": "A brace does not make a 60-lb solo lift safe."}]}, {"id": "ewa1", "t": "ewaste", "who": "Rosa Martin", "dept": "Office manager", "dev": "Closet of old gear", "pri": "normal", "says": "We’re cleaning out the closet: about 30 CRT monitors, old laptops and a box of batteries. The boss says to put them in the dumpster.", "seen": ["CRT monitors with lead glass", "Laptop and UPS batteries", "The business is not a household", "A certified local recycler offers pickup"], "opts": ["ewaste", "sds", "physical", "docs"], "hint": "Where may electronics and batteries legally go?", "whyT": "CRTs, batteries and computers contain lead, mercury and other toxic materials. They are regulated e-waste and must not go in the trash.", "q": "What is the right way to dispose of them?", "r": [{"t": "Use a certified e-waste recycler (R2 or e-Stewards) or a manufacturer take-back program", "w": "Certified recyclers process toxic materials responsibly. Businesses cannot use the household program, so use a certified recycler."}, {"t": "Put them in the dumpster", "w": "Landfilling regulated e-waste is illegal in Wisconsin and releases toxic materials."}, {"t": "Hold a staff sale for the CRTs", "w": "That only moves the hazard to someone else."}, {"t": "Drop everything at the municipal landfill", "w": "A landfill is exactly what the law forbids for these items."}]}, {"id": "ewa2", "t": "ewaste", "who": "Pat Nguyen", "dept": "IT", "dev": "25 retired laptops", "pri": "normal", "says": "We’re retiring 25 laptops. They’re already boxed for the recycler.", "seen": ["The laptops still have their original drives", "The drives hold employee files and saved passwords", "Recycler pickup is tomorrow", "No data-wipe record exists"], "opts": ["ewaste", "docs", "conduct", "sds"], "hint": "Is the gear ready to leave the building?", "whyT": "Equipment is not ready for disposal until its data is destroyed. Disposal must be responsible and secure.", "q": "What happens before pickup?", "r": [{"t": "Securely wipe or destroy the drives, record it, then hand the laptops to a certified recycler", "w": "Verified destruction plus a record covers both the data and compliance."}, {"t": "Let the recycler wipe them, no record needed", "w": "You stay accountable for the data until it is verifiably destroyed."}, {"t": "Delete the user folders and empty the Recycle Bin", "w": "Deleted files can be recovered."}, {"t": "Quick-format the drives", "w": "A quick format leaves the data recoverable."}]}, {"id": "sds1", "t": "sds", "who": "Mia Lopez", "dept": "Print room", "dev": "Cracked toner cartridge", "pri": "normal", "says": "A toner cartridge cracked and powder spilled on the floor and my hands. Is it dangerous?", "seen": ["Fine black powder on the floor and on her hands", "Nobody is sure of the brand", "A cleaning bottle is nearby", "The cartridge label lists a manufacturer and part number"], "opts": ["sds", "ewaste", "electrical", "esd"], "hint": "Where would you find first-aid and cleanup steps for a specific product?", "whyT": "A Safety Data Sheet (SDS) for the specific product lists its hazards, first aid and cleanup. Look it up using the label.", "q": "What do you do first?", "r": [{"t": "Find the SDS for that toner and follow its first-aid and cleanup steps", "w": "The SDS says exactly how to handle skin contact and cleanup for that product."}, {"t": "Dry-sweep it and blow the rest away", "w": "Blowing or sweeping puts fine powder in the air to be breathed in."}, {"t": "Wipe it with a wet towel and rinse it down the sink", "w": "Cleanup and disposal rules differ by product. Check the SDS first."}, {"t": "Ignore it, toner is harmless", "w": "Powder can irritate skin and lungs, so handle it as the SDS directs."}]}, {"id": "con1", "t": "conduct", "who": "Mr. Alvarez", "dept": "Sales", "dev": "Crashing laptop", "pri": "high", "says": "This is the third time my laptop has crashed this week! You people never fix anything!", "seen": ["The user is standing over your desk with a raised voice", "Ticket history shows two earlier crashes", "Other users are listening", "You have not looked at the laptop yet"], "opts": ["conduct", "docs", "physical", "esd"], "hint": "What does a frustrated user need before you start troubleshooting?", "whyT": "A frustrated user needs to be heard before problem-solving. Professional conduct means staying calm and using acknowledge, ask, act, follow up.", "q": "What do you say?", "r": [{"t": "Acknowledge the frustration, ask specific questions, then explain the next step", "w": "This validates him, gets facts, and gives a clear plan."}, {"t": "Tell him to calm down", "w": "That tends to escalate things."}, {"t": "Say it isn’t your fault, the last tech handled it", "w": "Shifting blame does not solve his problem."}, {"t": "Ask him to file a new ticket and leave", "w": "Dismissing him damages trust even if the fix works."}]}, {"id": "con2", "t": "conduct", "who": "Dev Patel", "dept": "IT", "dev": "Open salary spreadsheet", "pri": "normal", "says": "While I fixed her laptop, a spreadsheet of salaries was open on the screen. A coworker asked me what was in it.", "seen": ["A salary spreadsheet is open on the user’s laptop", "You did not need to open it to fix the problem", "A coworker is curious", "The user stepped away during the repair"], "opts": ["conduct", "docs", "esd", "sds"], "hint": "What stays private even if you happen to see it?", "whyT": "What you see on a user’s device is confidential. Protecting privacy is part of professional conduct.", "q": "What do you tell the coworker?", "r": [{"t": "That you can’t discuss anything you see on users’ devices", "w": "Confidentiality is part of the job, no exceptions."}, {"t": "Share a few numbers since it is just trivia", "w": "That breaks confidentiality."}, {"t": "Say you only glanced at it, then describe it", "w": "Describing it still shares private information."}, {"t": "Send them a screenshot later", "w": "That is a serious privacy violation."}]}, {"id": "doc1", "t": "docs", "who": "Lena Fischer", "dept": "Help desk", "dev": "Closed ticket", "pri": "normal", "says": "I fixed Mr. Chen’s printer and closed the ticket with the note “fixed”.", "seen": ["The ticket body says only “fixed”", "No time, steps or root cause are recorded", "The same printer has had six tickets this month", "The next shift cannot see what changed"], "opts": ["docs", "conduct", "ewaste", "physical"], "hint": "Could the next technician use this ticket?", "whyT": "“Fixed” gives the next tech nothing and hides the pattern. A complete ticket records user, device, date and time, issue, steps taken, root cause, resolution and status.", "q": "How should the ticket read?", "r": [{"t": "User and device, date and time, issue, steps taken, root cause, resolution and status", "w": "This is the complete format, and it makes patterns visible."}, {"t": "“Fixed. Closed.”", "w": "That tells the next tech and the business nothing."}, {"t": "A long chat transcript copied in", "w": "Raw transcripts bury the facts the next tech needs."}, {"t": "Only the printer’s model number", "w": "Model alone does not record what happened or what you did."}]}], "tell": "Remember", "ranks": [{"min": 0.9, "name": "Senior Technician", "blurb": "Sharp diagnosis and the right call nearly every time. Ready for this part of the exam."}, {"min": 0.75, "name": "Tier 2 Technician", "blurb": "Solid work. Check the topics below that cost you points and play another shift."}, {"min": 0.55, "name": "Tier 1 Technician", "blurb": "You have the basics. Open the cheat sheet and focus on the giveaways, then try again."}, {"min": 0, "name": "Help Desk Intern", "blurb": "Everyone starts here. Read the cheat sheet, then take another shift."}], "guide": "cheat sheet", "guideTitle": "Cheat sheet", "byLabel": "By topic"};
+const TYPES = CFG.types, TICKETS = CFG.tickets, TYPE_ORDER = CFG.order, GROUPS = CFG.groups;
+Object.values(TYPES).forEach(t=>{ t.cat=t.cat||GROUPS[0][0]; });
+const BY_ID = Object.fromEntries(TICKETS.map((t,i)=>[t.id,Object.assign({n:i},t)]));
+
+const RANKS = CFG.ranks;
+
+/* ---------- State ---------- */
+let S = {screen:"start", len:12, topic:"all", deck:[], i:0, score:0, streak:0, bestStreak:0, log:[], guide:false};
+let FX = {fresh:null, focus:null};   // transient, never saved
+let BEST = null;
+try{ BEST = JSON.parse(localStorage.getItem("tg-best-"+CFG.slug)||"null"); }catch(e){ BEST = null; }
+
+const $app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; };
+const LET = ["A","B","C","D"];
+
+const TOPICS = CFG.topics||null;
+function pool(){ const t=TOPICS&&TOPICS.find(x=>x[0]===S.topic); return TICKETS.filter(k=>!t||!t[3]||t[3].includes(TYPES[k.t].cat)); }
+function effLen(n){ const c=pool().length; return n===0?c:Math.min(n,c); }
+function startShift(){
+  const ids = shuffle(pool().map(t=>t.id)).slice(0,effLen(S.len));
+  S.deck = ids; S.i=0; S.score=0; S.streak=0; S.bestStreak=0; S.screen="play";
+  S.log = ids.map(id=>({id, to:shuffle(BY_ID[id].opts), ro:shuffle([0,1,2,3]), tp:null, rp:null, hint:false, ptsT:0, bonT:0, ptsR:0, bonR:0}));
+  FX.focus = "top";
+  render();
+}
+function pickType(k){
+  const L=S.log[S.i], T=BY_ID[L.id]; if(L.tp!==null) return;
+  L.tp=k;
+  if(k===T.t){ L.bonT=Math.min(50,S.streak*10); L.ptsT=100; S.score+=100+L.bonT; S.streak++; S.bestStreak=Math.max(S.bestStreak,S.streak); }
+  else S.streak=0;
+  FX.fresh="type"; FX.focus="fbT"; render();
+}
+function pickResp(idx){
+  const L=S.log[S.i]; if(L.tp===null||L.rp!==null) return;
+  L.rp=idx;
+  if(idx===0){ L.bonR=Math.min(50,S.streak*10); L.ptsR=100; S.score+=100+L.bonR; S.streak++; S.bestStreak=Math.max(S.bestStreak,S.streak); }
+  else S.streak=0;
+  FX.fresh="resp"; FX.focus="fbR"; render();
+}
+function useHint(){ const L=S.log[S.i]; if(L.hint||L.tp!==null) return; L.hint=true; S.score=Math.max(0,S.score-40); FX.focus="hint"; render(); }
+function next(){
+  if(S.i+1>=S.deck.length){ finish(); return; }
+  S.i++; FX.focus="top"; render();
+}
+function stats(){
+  const n=S.log.length;
+  const dOK=S.log.filter(l=>l.tp===BY_ID[l.id].t).length;
+  const rOK=S.log.filter(l=>l.rp===0).length;
+  const acc=n?(dOK+rOK)/(2*n):0;
+  const rank=RANKS.find(r=>acc>=r.min);
+  const per={};
+  S.log.forEach(l=>{ const T=BY_ID[l.id]; const p=per[T.t]||(per[T.t]={seen:0,d:0,r:0}); p.seen++; if(l.tp===T.t)p.d++; if(l.rp===0)p.r++; });
+  return {n,dOK,rOK,acc,rank,per};
+}
+function finish(){
+  S.screen="end";
+  const st=stats();
+  if(!BEST || S.score>BEST.score){ BEST={score:S.score,rank:st.rank.name,len:S.log.length}; try{localStorage.setItem("tg-best-"+CFG.slug,JSON.stringify(BEST));}catch(e){} }
+  FX.focus="top"; render();
+}
+function shareText(){
+  const st=stats();
+  const review=TYPE_ORDER.filter(k=>st.per[k]&&(st.per[k].d<st.per[k].seen||st.per[k].r<st.per[k].seen)).map(k=>TYPES[k].name);
+  return CFG.title+"\nRank: "+st.rank.name+"\nScore: "+S.score+"\nDiagnosis: "+st.dOK+"/"+st.n+"\nResponse: "+st.rOK+"/"+st.n+"\nBest streak: "+S.bestStreak+"\nReview: "+(review.length?review.join(", "):"nothing, clean shift");
+}
+
+/* ---------- Views ---------- */
+function startView(){
+  const lens=[[8,"Quick"],[12,"Full shift"],[0,"Overtime"]];
+  const seen=[]; const opts=[];
+  lens.forEach(l=>{ const e=effLen(l[0]); if(seen.includes(e)) return; seen.push(e); opts.push([l[0],l[1],e]); });
+  return `
+  <section class="hero">
+    <div class="eyebrow">${esc(CFG.eyebrow)}</div>
+    <h1>${esc(CFG.h1[0])} <span>${esc(CFG.h1[1])}</span> ${esc(CFG.h1[2])}</h1>
+    <p class="lede">${esc(CFG.lede)}</p>
+  </section>
+  <div class="panel">${TOPICS?`<h2>Topic</h2>
+    <div class="seg" role="group" aria-label="Topic">
+      ${TOPICS.map(t=>`<button type="button" data-act="topic" data-t="${t[0]}" aria-pressed="${S.topic===t[0]}">${t[1]}<small>${t[2]}</small></button>`).join("")}
+    </div>`:""}
+    <h2 ${TOPICS?'style="margin-top:18px"':""}>Shift length</h2>
+    <div class="seg" role="group" aria-label="Shift length">
+      ${opts.map(o=>`<button type="button" data-act="len" data-n="${o[0]}" aria-pressed="${effLen(S.len)===o[2]}">${o[1]} · ${o[2]} tickets<small>about ${Math.max(5,Math.round(o[2]*1.7/5)*5)} min</small></button>`).join("")}
+    </div>
+    <div class="row">
+      <button type="button" class="btn" data-act="start" id="startBtn">Start shift</button>
+      <button type="button" class="btn ghost" data-act="guide">Open ${CFG.guide}</button>
+      ${BEST?`<span class="best">Best: ${BEST.score} pts · ${esc(BEST.rank)}</span>`:""}
+    </div>
+  </div>
+  <div class="panel"><h2>How scoring works</h2>
+    <ul class="rules">
+      <li><b>+100</b>for the right diagnosis</li>
+      <li><b>+100</b>for the right response</li>
+      <li><b>+10 each</b>streak bonus, up to +50</li>
+      <li><b>−40</b>for using a hint</li>
+    </ul>
+    <p class="note">Tip: press 1 to 4 to answer. The ${CFG.guide} is open now and closed during a shift.</p>
+  </div>`;
+}
+
+function playView(){
+  const L=S.log[S.i], T=BY_ID[L.id], n=S.deck.length;
+  const segs=S.log.map((_,i)=>`<i class="${i<S.i?"done":i===S.i?"now":""}"></i>`).join("");
+  const tNo=4100+T.n*13+7;
+  let h=`
+  <div class="bar">
+    <div class="segs" aria-hidden="true">${segs}</div>
+    <div class="stats"><span>Ticket <b>${S.i+1}</b>/${n}</span><span>Score <b>${S.score}</b></span><span>Streak <b>${S.streak}</b></span></div>
+  </div>
+  <article class="ticket p-${T.pri}" id="top" tabindex="-1">
+    <header class="tk-head">
+      <span class="tk-id">#${tNo}</span><span class="pri ${T.pri}">${T.pri}</span>
+      <span class="tk-meta">${esc(T.who)} · ${esc(T.dept)} · ${esc(T.dev)}</span>
+    </header>
+    <div class="tk-body">
+      <blockquote class="says" data-l="${esc(CFG.says)}">“${esc(T.says.replace(/^“|”$/g,""))}”</blockquote>
+      <div class="desk"><h3>${esc(CFG.desk)}</h3><ul>${T.seen.map(s=>`<li>${esc(s)}</li>`).join("")}</ul></div>
+    </div>
+  </article>`;
+
+  /* stage 1 */
+  const done1=L.tp!==null;
+  h+=`<section class="stage" aria-labelledby="s1"><h2 id="s1"><span class="step">1</span>${esc(CFG.q1)}</h2>
+  <div class="opts ${done1?"locked":""}" role="group" aria-label="Options">`;
+  L.to.forEach((k,i)=>{
+    let st="";
+    if(done1){ if(k===T.t) st=(L.tp===k)?"right":"reveal"; else if(k===L.tp) st="wrong"; }
+    h+=`<button type="button" class="opt type ${st}" data-act="type" data-k="${k}" ${done1?"disabled":""}><span class="k">${LET[i]}</span><span>${esc(TYPES[k].name)}</span></button>`;
+  });
+  h+=`</div>`;
+  if(!done1){
+    h+=`<div class="hintrow"><button type="button" class="btn ghost small" data-act="hint" ${L.hint?"disabled":""}>${L.hint?"Hint used":"Show a hint (−40)"}</button>${L.hint?`<span class="hint" id="hint" tabindex="-1">${esc(T.hint)}</span>`:""}</div>`;
+  } else {
+    const ok=L.tp===T.t, fresh=FX.fresh==="type"?" fresh":"";
+    h+=`<div class="fb ${ok?"ok":"no"}" id="fbT" tabindex="-1" role="status">
+      <span class="stamp${fresh}">${ok?"Confirmed":"Misdiagnosed"}</span>
+      <div>${ok
+        ?`<p><b>${esc(TYPES[T.t].name)}.</b> ${esc(T.whyT)}</p><p class="pts">+${L.ptsT}${L.bonT?` +${L.bonT} streak`:""}</p>`
+        :`<p>You picked <b>${esc(TYPES[L.tp].name)}</b>: ${esc(TYPES[L.tp].how)}</p><p>This ticket was <b>${esc(TYPES[T.t].name)}</b>. ${esc(T.whyT)}</p>`}</div>
+    </div>`;
+  }
+  h+=`</section>`;
+
+  /* stage 2 */
+  if(done1){
+    const done2=L.rp!==null;
+    h+=`<section class="stage" aria-labelledby="s2"><h2 id="s2"><span class="step">2</span>${esc(T.q)}</h2>
+    <div class="opts one ${done2?"locked":""}" role="group" aria-label="Responses">`;
+    L.ro.forEach((ri,i)=>{
+      let st="";
+      if(done2){ if(ri===0) st=(L.rp===0)?"right":"reveal"; else if(ri===L.rp) st="wrong"; }
+      h+=`<button type="button" class="opt ${st}" data-act="resp" data-r="${ri}" ${done2?"disabled":""}><span class="k">${LET[i]}</span><span>${esc(T.r[ri].t)}</span></button>`;
+    });
+    h+=`</div>`;
+    if(done2){
+      const ok=L.rp===0, fresh=FX.fresh==="resp"?" fresh":"";
+      h+=`<div class="fb ${ok?"ok":"no"}" id="fbR" tabindex="-1" role="status">
+        <span class="stamp${fresh}">${ok?"Resolved":"Wrong call"}</span>
+        <div>${ok
+          ?`<p>${esc(T.r[0].w)}</p><p class="pts">+${L.ptsR}${L.bonR?` +${L.bonR} streak`:""}</p>`
+          :`<p><b>Why not:</b> ${esc(T.r[L.rp].w)}</p><p><b>Better:</b> ${esc(T.r[0].t)}. ${esc(T.r[0].w)}</p>`}</div>
+      </div>
+      <div class="nextrow"><button type="button" class="btn" data-act="next" id="nextBtn">${S.i+1>=n?"Finish shift":"Next ticket"}</button></div>`;
+    }
+    h+=`</section>`;
+  }
+  return h;
+}
+
+function endView(){
+  const st=stats();
+  const rows=TYPE_ORDER.filter(k=>st.per[k]).map(k=>{
+    const p=st.per[k], miss=p.d<p.seen||p.r<p.seen;
+    return `<tr><td>${esc(TYPES[k].name)}</td><td class="num">${p.d}/${p.seen}</td><td class="num">${p.r}/${p.seen}</td><td><span class="tag ${miss?"rev":"sol"}">${miss?"Review":"Solid"}</span></td></tr>`;
+  }).join("");
+  const txt=shareText();
+  return `
+  <section class="hero" id="top" tabindex="-1">
+    <div class="eyebrow">Shift complete</div>
+    <div class="rank">${esc(st.rank.name)}</div>
+    <p class="lede">${esc(st.rank.blurb)}</p>
+  </section>
+  <div class="big">
+    <div><b>${S.score}</b><span>Score${BEST&&BEST.score===S.score?" (new best)":""}</span></div>
+    <div><b>${st.dOK}/${st.n}</b><span>Diagnoses</span></div>
+    <div><b>${st.rOK}/${st.n}</b><span>Responses</span></div>
+    <div><b>${S.bestStreak}</b><span>Best streak</span></div>
+  </div>
+  <div class="panel"><h2>${esc(CFG.byLabel)}</h2>
+    <div class="tablewrap"><table><thead><tr><th>Type</th><th>Diagnosed</th><th>Responded</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>
+  </div>
+  <div class="panel"><h2>Your results</h2>
+    <textarea id="share" rows="8" readonly aria-label="Results text">${esc(txt)}</textarea>
+    <div class="row"><button type="button" class="btn small" data-act="copy">Copy results</button><span class="note" id="copymsg" role="status"></span></div>
+    <p class="note">Paste this into the course site if your instructor asks for it.</p>
+  </div>
+  <div class="row">
+    <button type="button" class="btn" data-act="start">Play another shift</button>
+    <button type="button" class="btn ghost" data-act="guide">Open ${CFG.guide}</button>
+    <button type="button" class="btn ghost" data-act="home">Change shift length</button>
+  </div>`;
+}
+
+function guideView(){
+  const sec=GROUPS.map(g=>`<h3 class="gh">${g[1]}</h3><div class="guide">${TYPE_ORDER.filter(k=>TYPES[k].cat===g[0]).map(k=>`<div class="gcard"><h3>${esc(TYPES[k].name)}</h3><p>${esc(TYPES[k].how)}</p><div class="tell"><b>${esc(CFG.tell)}:</b> ${esc(TYPES[k].tell)}</div></div>`).join("")}</div>`).join("");
+  return `<div class="sheet" id="sheet"><div class="sheet-in" role="dialog" aria-modal="true" aria-labelledby="gt">
+    <div class="sheet-top"><h2 id="gt">${esc(CFG.guideTitle)}</h2><button type="button" class="btn small" data-act="guideclose" id="gclose">Close</button></div>
+    ${sec}
+  </div></div>`;
+}
+
+/* ---------- Render + events ---------- */
+function render(){
+  const body = S.screen==="start"?startView(): S.screen==="play"?playView(): endView();
+  $app.innerHTML = body + (S.guide?guideView():"");
+  document.body.classList.toggle("lock", !!S.guide);
+  const f=FX.focus; FX.focus=null; FX.fresh=null;
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const go=(el,opts)=>{ if(!el) return; try{ el.focus({preventScroll:true}); }catch(e){} el.scrollIntoView({block:opts||"nearest",behavior:reduce?"auto":"smooth"}); };
+  if(S.guide){ document.getElementById("gclose")?.focus(); return; }
+  if(f==="top"){ window.scrollTo(0,0); document.getElementById("top")?.focus({preventScroll:true}); }
+  else if(f==="fbT") go(document.getElementById("fbT"),"center");
+  else if(f==="fbR") go(document.getElementById("fbR"),"center");
+  else if(f==="hint") go(document.getElementById("hint"));
+}
+
+$app.addEventListener("click", e=>{
+  const b=e.target.closest("[data-act]"); if(!b||b.disabled) return;
+  const a=b.dataset.act;
+  if(a==="len"){ S.len=+b.dataset.n; render(); document.querySelector('[data-act="len"][aria-pressed="true"]')?.focus(); }
+  else if(a==="topic"){ S.topic=b.dataset.t; render(); document.querySelector('[data-act="topic"][aria-pressed="true"]')?.focus(); }
+  else if(a==="start") startShift();
+  else if(a==="type") pickType(b.dataset.k);
+  else if(a==="resp") pickResp(+b.dataset.r);
+  else if(a==="hint") useHint();
+  else if(a==="next") next();
+  else if(a==="home"){ S.screen="start"; FX.focus="top"; render(); }
+  else if(a==="guide"){ S.guide=true; S.guideFrom=b; render(); }
+  else if(a==="guideclose"){ closeGuide(); }
+  else if(a==="copy"){
+    const ta=document.getElementById("share"), msg=document.getElementById("copymsg");
+    const fallback=()=>{ ta.focus(); ta.select(); msg.textContent="Press Ctrl+C (or Cmd+C) to copy."; };
+    try{ navigator.clipboard.writeText(ta.value).then(()=>{msg.textContent="Copied.";},fallback); }catch(err){ fallback(); }
+  }
+});
+function closeGuide(){
+  S.guide=false; delete S.guideFrom; render();
+  const t=S.screen==="start"?document.getElementById("startBtn"):document.querySelector('[data-act="guide"]');
+  t?.focus({preventScroll:true});
+}
+document.addEventListener("keydown", e=>{
+  if(e.key==="Escape" && S.guide){ closeGuide(); return; }
+  if(S.screen!=="play"||S.guide||e.ctrlKey||e.metaKey||e.altKey) return;
+  const m={"1":0,"2":1,"3":2,"4":3,a:0,b:1,c:2,d:3}[e.key.toLowerCase()];
+  if(m===undefined) return;
+  const group=document.querySelector(".opts:not(.locked)"); if(!group) return;
+  group.querySelectorAll(".opt")[m]?.click();
+});
+
+/* Keep the player's place across republishes. */
+window.claude?.hot?.snapshot(()=>({screen:S.screen,len:S.len,topic:S.topic,deck:S.deck,i:S.i,score:S.score,streak:S.streak,bestStreak:S.bestStreak,log:S.log}));
+const boot=(data)=>{ if(data&&data.screen&&data.log){ Object.assign(S,data); S.guide=false; } render(); };
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data ?? {});
+</script>
+</body>
+</html>
